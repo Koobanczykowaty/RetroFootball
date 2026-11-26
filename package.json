@@ -54,7 +54,8 @@
       "artifactName": "RetroFootball-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "RetroFootball-${version}-portable.${ext}"
+      "artifactName": "RetroFootball-${version}-portable.${ext}",
+      "unpackDirName": "RetroFootball"
     }
   }
 }

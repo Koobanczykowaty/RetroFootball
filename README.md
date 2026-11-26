@@ -79,7 +79,7 @@ Tylko w aplikacji desktop: **GRA W SIECI** w menu głównym. Dwóch graczy na dw
 - **Poczekalnia:** gospodarz ustawia tryb (**RYWALE** albo **RAZEM** przeciwko komputerowi), długość meczu, poziom CPU (w trybie RAZEM), stadion (losowy albo wybrany), swoją drużynę i formację. Gość w trybie RYWALE wybiera swoją drużynę i formację. Gość naciska **GOTOWY**, gospodarz startuje mecz.
 - Mecz liczy komputer gospodarza; gość wysyła tylko swoje sterowanie. Pauzować może każdy (pauza jest wspólna). W menu pauzy nie ma restartu meczu.
 - Rozłączenie albo wyjście jednego z graczy kończy mecz. Po końcowym gwizdku przycisk **POCZEKALNIA** wraca do poczekalni na kolejny mecz.
-- Przy pierwszym założeniu gry Windows może zapytać o dostęp do sieci: trzeba zezwolić (porty 47770 TCP i 47771 UDP). Obie strony muszą mieć tę samą wersję gry.
+- Przy pierwszym założeniu gry Windows może zapytać o dostęp do sieci: trzeba zezwolić (porty 47770 TCP i 47771 UDP). Wersja przenośna zawsze rozpakowuje się do tego samego folderu (`%TEMP%\RetroFootball`), więc zgoda zostaje zapamiętana także po aktualizacji gry. Obie strony muszą mieć tę samą wersję gry.
 
 
 ### GitHub Pages (link w przeglądarce)
