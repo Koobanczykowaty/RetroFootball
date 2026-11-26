@@ -25,6 +25,12 @@ npm run build:single        # release/RetroFootball.html: the whole game in one 
 npm run desktop             # build desktop/web and start the Electron app
 npm run build:desktop       # Windows installer + portable exe in release-desktop/
 npm run test:desktop        # one bot-as-human match inside Electron (-- --packaged: the built exe)
+npm run test:lan            # LAN: UDP discovery + a whole match between two app instances on this PC
+```
+
+**Every automated run of the game must be silent** (the user works meanwhile): headless Edge gets `--mute-audio` (`scripts/sim-test.mjs`), Electron test/screenshot runs `setAudioMuted(true)` (`desktop/main.cjs` when `RF_QUERY` is set). Any new launcher must do the same.
+
+```bash
 ```
 
 **Distribution:**
@@ -39,6 +45,13 @@ npm run test:desktop        # one bot-as-human match inside Electron (-- --packa
   - **Quit:** `desktop/preload.cjs` exposes `window.retroDesktop.quit()` (IPC `rf:quit`); `game/platform/Desktop.ts` `desktopApp()` returns it, or null in a browser. Only in the desktop app, the main menu has a red X button top-right (the user chose: main menu only, with confirmation). It is the last item of the menu navigator (↑ from the first button, pad), and Esc / pad B in the main menu ask the same question. `ui/ConfirmDialog` (YES / NO, NO focused, Esc = NO). Switching between menu and dialog waits one frame (`delayedCall(1)`) so the same Enter/Esc can't reach both.
   - `RF_QUERY=?sim=...` makes the app load that query, print `RF_RESULT <json>` (and `RF_BRIDGE function` if the preload bridge works) and quit: `scripts/desktop-test.mjs` uses it. `RF_SCREENSHOT=<png>` (optionally `RF_KEYS=Escape,Enter`) shows the window, presses the keys and saves a screenshot: used to check the quit dialog. A hidden window doesn't run the game loop (rAF).
   - Phaser is a devDependency on purpose: it is bundled by Vite, and as a dependency electron-builder packed all of node_modules/phaser (140 MB) into the app. The Pages workflow sets `ELECTRON_SKIP_BINARY_DOWNLOAD`.
+- **LAN multiplayer (P3 stage 3, desktop only; the user's choices: 2 players, game list + IP entry, host sets the match and each player picks his own, a disconnect ends the match):**
+  - `desktop/lan.cjs` (Electron main, Node built-ins): UDP beacon every 1 s on port 47771 (broadcast to 255.255.255.255 and each interface's subnet), TCP on 47770 with newline-delimited JSON, one guest (a second is refused). The page reaches it through `window.retroDesktop.lan` (preload, IPC `lan:*`).
+  - `game/net/LanSession.ts` (`lan` singleton) speaks the protocol (see its header: hello/welcome/refused with version check, lobby, pick, start, input, snap, pause/resume/formation, leave) and keeps the `LobbyState`. `matchSetupFrom` builds the `NetMatchSetup` (seed, mode, teams, formations, both humans' options, the host's game speed).
+  - The host runs the match (`MatchScene` with `net: { role: 'host' }`): P2's `RawInput` comes from the network, and after every step it sends `takeSnapshot(sim, events)` (`core/net/Snapshot.ts`: players, ball, match data, stats, formations, humans' hint state, change of ends, the frame's events). The guest builds the same `MatchSimulation` but never steps it: `applySnapshot` each frame, then the events go through the normal `onEvent`, so sounds/banners/camera are identical. The guest sends its input every frame. No client prediction (LAN latency is a few ms).
+  - In LAN: only the local human's `HumanHud`; pause is shared (the guest sends pause/resume, its menu follows the host's state); no RESTART; MAIN MENU leaves; no auto-pause on window blur; the full-time panel's first button is LOBBY. `onPeerLost` ends the match (banner, back to `LanScene` after 3 s), except after full time.
+  - Scenes: `LanScene` (host / found games / IP typing), `LanLobbyScene` (host: mode, length, CPU difficulty in co-op, stadium, team cards, formation, START when the guest is READY; guest: own team and formation in versus, READY). `TeamCard` (exported from TeamSelectScene) has a read-only mode.
+  - Test: `?lantest=host|guest&ip=&minutes=` (`debug/LanTest.ts`) drives the protocol without the lobby screens, a bot on each side; `scripts/lan-test.mjs` runs two app instances (`RF_PROFILE` = separate user data) and checks both reach full time with the same score, the host saw P2's passes/shots and the guest got the snapshots. Single-instance lock is off in test mode.
 - Both builds were verified to run a full sim match: the single file from `file://`, and `dist/` served under `/RetroFootball/`.
 
 Run `npm test` from **PowerShell**: under the Git Bash tool, Vitest 5 fails every suite at load ("Cannot read properties of undefined (reading 'config')") even though the tests pass. Build and `test:sim` work from both shells.

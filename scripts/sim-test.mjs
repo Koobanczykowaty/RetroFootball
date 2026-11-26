@@ -41,6 +41,8 @@ function runBrowser(browser, url, budgetMs) {
   return new Promise((resolve, reject) => {
     const child = spawn(browser, [
       '--headless=new',
+      // Tests run in the background: never make a sound
+      '--mute-audio',
       '--disable-gpu',
       '--no-first-run',
       '--mute-audio',

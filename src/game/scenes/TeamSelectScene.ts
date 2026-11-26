@@ -21,9 +21,10 @@ import { UI, drawPanel, textStyle, titleStyle } from '../ui/Theme';
 /**
  * One team card (left = player 1, right = opponent / player 2). Left/Right
  * (or the ◀ ▶ arrows, or a click) cycles through the teams, skipping the
- * team picked on the other card.
+ * team picked on the other card. A card that isn't interactive (the other
+ * LAN player's) only shows a team, updated with setTeam().
  */
-class TeamCard implements Focusable {
+export class TeamCard implements Focusable {
   public onPointerFocus?: () => void;
   private readonly card: Phaser.GameObjects.Graphics;
   private readonly player: Phaser.GameObjects.Sprite;
@@ -41,6 +42,7 @@ class TeamCard implements Focusable {
     private readonly tagColor: number,
     private readonly otherId: () => string,
     private readonly onChange: (id: string) => void,
+    interactive = true,
   ) {
     const y = CARD_Y;
     this.card = scene.add.graphics();
@@ -49,17 +51,30 @@ class TeamCard implements Focusable {
     this.name = scene.add.text(x, y + 42, '', textStyle(16, UI.text, true)).setOrigin(0.5);
     // Tag above the card (drawn over the coloured bar from redraw)
     scene.add.text(x, y - 82, tagText, textStyle(11, '#0b0f1c', true)).setOrigin(0.5).setDepth(1);
-    this.arrows = [[-1, x - 96], [1, x + 96]].map(([delta, ax]) => {
+    this.arrows = !interactive ? [] : [[-1, x - 96], [1, x + 96]].map(([delta, ax]) => {
       const a = scene.add.text(ax, y + 42, delta < 0 ? '◀' : '▶', textStyle(16, UI.accent, true)).setOrigin(0.5);
       a.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.step(delta));
       return a;
     });
-    const zone = scene.add.zone(x, y - 10, 160, 120).setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => this.step(1));
-    zone.on('pointerover', () => {
-      this.setFocused(true);
-      this.onPointerFocus?.();
-    });
+    if (interactive) {
+      const zone = scene.add.zone(x, y - 10, 160, 120).setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => this.step(1));
+      zone.on('pointerover', () => {
+        this.setFocused(true);
+        this.onPointerFocus?.();
+      });
+    }
+    this.redraw();
+  }
+
+  get teamId(): string {
+    return this.id;
+  }
+
+  /** Show another team (e.g. the other LAN player's choice). */
+  setTeam(id: string): void {
+    if (id === this.id) return;
+    this.id = id;
     this.redraw();
   }
 
@@ -108,7 +123,7 @@ class TeamCard implements Focusable {
   }
 }
 
-const CARD_Y = 170;
+export const CARD_Y = 170;
 
 const formationLabel = (v: FormationId) => t().formationValue(v);
 

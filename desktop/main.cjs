@@ -1,7 +1,8 @@
 // ============================================================
-// RetroFootball desktop (Electron main process, P3 stage 2).
+// RetroFootball desktop (Electron main process, P3 stages 2-3).
 // Opens the game (the single-file web build, desktop/web/index.html
-// inside the app) in a window. No network yet: LAN comes in stage 3.
+// inside the app) in a window, and runs the LAN networking (lan.cjs)
+// for it: the page reaches it through window.retroDesktop.lan.
 //
 // - Starts in a 1280x720 window; F11 (and the game's FULL SCREEN
 //   button) toggle full screen. Size, position and full screen are
@@ -15,15 +16,20 @@
 //   (scripts/desktop-test.mjs uses this to smoke-test the real app).
 //   RF_SCREENSHOT=<png> instead saves a screenshot after a few seconds
 //   (RF_KEYS=Escape,... presses keys first).
+//   RF_PROFILE=<dir> uses a separate user-data folder (two test
+//   instances on one PC, e.g. the LAN test).
+//   RF_SHOW=1 shows the test window (a hidden one doesn't run the game loop).
 // ============================================================
 
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { Lan } = require('./lan.cjs');
 
 const DEFAULT_BOUNDS = { width: 1280, height: 720 };
 const testQuery = process.env.RF_QUERY || '';
 const isTest = testQuery.length > 0;
+if (process.env.RF_PROFILE) app.setPath('userData', path.resolve(process.env.RF_PROFILE));
 
 // One instance only: a second launch focuses the running game
 if (!isTest && !app.requestSingleInstanceLock()) {
@@ -84,6 +90,9 @@ function createWindow() {
     },
   });
 
+  // Test runs (desktop/LAN tests, screenshots) are silent: they run in the background
+  if (isTest) win.webContents.setAudioMuted(true);
+
   // No menu bar; the shortcuts we want are handled below
   Menu.setApplicationMenu(null);
 
@@ -109,9 +118,16 @@ function createWindow() {
 
   const page = path.join(__dirname, 'web', 'index.html');
   win.loadFile(page, testQuery ? { search: testQuery.replace(/^\?/, '') } : undefined);
+  // LAN events go to this window's page
+  lan = new Lan((event) => {
+    if (!win.isDestroyed()) win.webContents.send('lan:event', event);
+  });
+  win.on('closed', () => lan?.stop());
+
   if (process.env.RF_SCREENSHOT) {
     takeScreenshot(win, process.env.RF_SCREENSHOT);
   } else if (isTest) {
+    if (process.env.RF_SHOW) win.once('ready-to-show', () => win.show());
     watchTestResult(win);
   } else {
     win.once('ready-to-show', () => win.show());
@@ -177,6 +193,16 @@ app.on('second-instance', () => {
 });
 
 ipcMain.on('rf:quit', () => app.quit());
+
+// LAN (see lan.cjs); one Lan per app, created with the window
+let lan = null;
+ipcMain.on('lan:host', (_e, info) => lan?.host(info || {}));
+ipcMain.on('lan:discover', () => lan?.discover());
+ipcMain.on('lan:join', (_e, address) => {
+  if (typeof address === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(address)) lan?.join(address);
+});
+ipcMain.on('lan:send', (_e, msg) => lan?.send(msg));
+ipcMain.on('lan:stop', () => lan?.stop());
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
