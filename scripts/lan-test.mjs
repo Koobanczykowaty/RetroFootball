@@ -5,9 +5,10 @@
 //    guest joining 127.0.0.1), a bot on each side, through the real
 //    protocol. Both must reach full time with the same score, the host
 //    must have received the guest's input and the guest the snapshots.
-//   node scripts/lan-test.mjs [minutes]
+//   node scripts/lan-test.mjs [minutes] [--exe <path>]   (--exe: run a built app,
+//   e.g. release-desktop/RetroFootball-0.3.0-portable.exe, instead of electron .)
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +16,8 @@ import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const minutes = Number(process.argv.find((a) => /^[\d.]+$/.test(a)) ?? 0.5);
 const failures = [];
+const exeIndex = process.argv.indexOf('--exe');
+const exe = exeIndex > 0 ? process.argv[exeIndex + 1] : null;
 
 if (!existsSync('desktop/web/index.html')) {
   console.error('missing desktop/web (run npm run desktop or npm run build:desktop)');
@@ -41,11 +44,28 @@ async function testDiscovery() {
 // ---------------------------------------------------------------- match
 function runInstance(role, profile) {
   const query = role === 'host' ? `?lantest=host&minutes=${minutes}` : `?lantest=guest&ip=127.0.0.1&minutes=${minutes}`;
+  const resultFile = `${profile}-result.json`;
+  const timeoutMs = (minutes * 60 + 90) * 1000;
   return new Promise((resolve) => {
-    const child = spawn(require('electron'), ['.'], {
-      env: { ...process.env, RF_QUERY: query, RF_PROFILE: profile, RF_TIMEOUT_MS: String((minutes * 60 + 90) * 1000) },
+    const child = spawn(exe ?? require('electron'), exe ? [] : ['.'], {
+      env: {
+        ...process.env, RF_QUERY: query, RF_PROFILE: profile, RF_RESULT_FILE: resultFile, RF_TIMEOUT_MS: String(timeoutMs),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    if (exe) {
+      // A portable exe's launcher exits at once: wait for the result file instead
+      const started = Date.now();
+      const poll = () => {
+        if (existsSync(resultFile)) {
+          resolve({ code: 0, result: JSON.parse(readFileSync(resultFile, 'utf8')), timedOut: false });
+        } else if (Date.now() - started > timeoutMs + 30000) {
+          resolve({ code: null, result: null, timedOut: true });
+        } else setTimeout(poll, 1000);
+      };
+      poll();
+      return;
+    }
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', () => {});
@@ -57,7 +77,7 @@ function runInstance(role, profile) {
 }
 
 async function testMatch() {
-  console.log(`[lan] match between two app instances (${minutes} min)`);
+  console.log(`[lan] match between two app instances (${minutes} min)${exe ? `: ${exe}` : ''}`);
   const dir = mkdtempSync(join(tmpdir(), 'rf-lan-'));
   try {
     const hostRun = runInstance('host', join(dir, 'host'));

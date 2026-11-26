@@ -16,6 +16,7 @@
 //   (scripts/desktop-test.mjs uses this to smoke-test the real app).
 //   RF_SCREENSHOT=<png> instead saves a screenshot after a few seconds
 //   (RF_KEYS=Escape,... presses keys first).
+//   RF_RESULT_FILE=<path> also writes that result to a file.
 //   RF_PROFILE=<dir> uses a separate user-data folder (two test
 //   instances on one PC, e.g. the LAN test).
 //   RF_SHOW=1 shows the test window (a hidden one doesn't run the game loop).
@@ -168,6 +169,8 @@ function watchTestResult(win) {
         const bridge = await win.webContents.executeJavaScript('typeof window.retroDesktop?.quit');
         process.stdout.write(`RF_BRIDGE ${bridge}\n`);
         process.stdout.write(`RF_RESULT ${json}\n`);
+        // The portable exe's launcher doesn't pass stdout on: RF_RESULT_FILE gets a copy
+        if (process.env.RF_RESULT_FILE) fs.writeFileSync(process.env.RF_RESULT_FILE, json);
         app.exit(0);
         return;
       }
