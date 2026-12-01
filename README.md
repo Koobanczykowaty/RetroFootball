@@ -49,6 +49,7 @@ Zawartość `dist/` to gotowa statyczna strona (index.html + jeden plik JS).
 | `npm run desktop` | Uruchamia aplikację desktop (Electron) do testów |
 | `npm run build:desktop` | Aplikacja desktop na Windows: instalator i wersja przenośna w `release-desktop/` |
 | `npm run test:desktop [-- --packaged]` | Rozgrywa mecz testowy w aplikacji desktop (`--packaged`: w zbudowanym `.exe`) |
+| `npm run test:lan` | Test LAN: wykrywanie gier i mecz między dwiema instancjami aplikacji na tym komputerze |
 
 ## Udostępnianie gry testerom
 
@@ -70,7 +71,16 @@ W folderze **`release-desktop/`** powstają:
 - **`RetroFootball-Setup-<wersja>.exe`**: instalator (skrót w menu Start i na pulpicie, odinstalowanie w ustawieniach Windows);
 - **`RetroFootball-<wersja>-portable.exe`**: jeden plik uruchamiany bez instalacji.
 
-Gra startuje w oknie 1280×720. **F11** albo przycisk PEŁNY EKRAN w USTAWIENIACH przełącza pełny ekran; rozmiar okna i tryb są zapamiętywane. Z gry wychodzi się **czerwonym krzyżykiem** w prawym górnym rogu menu głównego (albo Esc / B na padzie w menu głównym), po potwierdzeniu „WYJŚĆ Z GRY?” (domyślnie zaznaczone NIE). Z meczu: pauza → MENU GŁÓWNE → krzyżyk. Ustawienia i zapisany turniej są osobne niż w przeglądarce. Pliki nie są podpisane cyfrowo, więc Windows przy pierwszym uruchomieniu może pokazać ostrzeżenie SmartScreen („Więcej informacji” → „Uruchom mimo to”). Każdy plik ma ok. 110 MB, bo zawiera przeglądarkę Electron. Wersji desktop nie ma jeszcze z multiplayerem LAN (to następny etap).
+Gra startuje w oknie 1280×720. **F11** albo przycisk PEŁNY EKRAN w USTAWIENIACH przełącza pełny ekran; rozmiar okna i tryb są zapamiętywane. Z gry wychodzi się **czerwonym krzyżykiem** w prawym górnym rogu menu głównego (albo Esc / B na padzie w menu głównym), po potwierdzeniu „WYJŚĆ Z GRY?” (domyślnie zaznaczone NIE). Z meczu: pauza → MENU GŁÓWNE → krzyżyk. Ustawienia i zapisany turniej są osobne niż w przeglądarce. Pliki nie są podpisane cyfrowo, więc Windows przy pierwszym uruchomieniu może pokazać ostrzeżenie SmartScreen („Więcej informacji” → „Uruchom mimo to”). Każdy plik ma ok. 110 MB, bo zawiera przeglądarkę Electron. 
+#### Gra w sieci (LAN)
+
+Tylko w aplikacji desktop: **GRA W SIECI** w menu głównym. Dwóch graczy na dwóch komputerach w tej samej sieci:
+- Jeden wybiera **ZAŁÓŻ GRĘ** (gospodarz, P1). Drugi widzi grę na liście i ją wybiera albo używa **WPISZ IP** (adres gospodarza widać w jego poczekalni).
+- **Poczekalnia:** gospodarz ustawia tryb (**RYWALE** albo **RAZEM** przeciwko komputerowi), długość meczu, poziom CPU (w trybie RAZEM), stadion (losowy albo wybrany), swoją drużynę i formację. Gość w trybie RYWALE wybiera swoją drużynę i formację. Gość naciska **GOTOWY**, gospodarz startuje mecz.
+- Mecz liczy komputer gospodarza; gość wysyła tylko swoje sterowanie. Pauzować może każdy (pauza jest wspólna). W menu pauzy nie ma restartu meczu.
+- Rozłączenie albo wyjście jednego z graczy kończy mecz. Po końcowym gwizdku przycisk **POCZEKALNIA** wraca do poczekalni na kolejny mecz.
+- Przy pierwszym założeniu gry Windows może zapytać o dostęp do sieci: trzeba zezwolić (porty 47770 TCP i 47771 UDP). Wersja przenośna zawsze rozpakowuje się do tego samego folderu (`%TEMP%\RetroFootball`), więc zgoda zostaje zapamiętana także po aktualizacji gry. Obie strony muszą mieć tę samą wersję gry.
+
 
 ### GitHub Pages (link w przeglądarce)
 

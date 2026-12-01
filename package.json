@@ -13,7 +13,8 @@
     "build:single": "tsc && vite build --mode single && node scripts/rename-single.mjs",
     "desktop": "tsc && vite build --mode desktop && electron .",
     "build:desktop": "tsc && vite build --mode desktop && node scripts/desktop-icon.mjs && electron-builder --win",
-    "test:desktop": "node scripts/desktop-test.mjs"
+    "test:desktop": "node scripts/desktop-test.mjs",
+    "test:lan": "node scripts/lan-test.mjs"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -35,6 +36,7 @@
     "files": [
       "desktop/main.cjs",
       "desktop/preload.cjs",
+      "desktop/lan.cjs",
       "desktop/web/**",
       "package.json"
     ],
@@ -52,7 +54,8 @@
       "artifactName": "RetroFootball-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "RetroFootball-${version}-portable.${ext}"
+      "artifactName": "RetroFootball-${version}-portable.${ext}",
+      "unpackDirName": "RetroFootball"
     }
   }
 }

@@ -14,7 +14,8 @@ import { drawPanel, titleStyle } from './Theme';
 
 export interface PauseHandlers {
   onResume: () => void;
-  onRestart: () => void;
+  /** Omitted: no RESTART MATCH button (LAN matches). */
+  onRestart?: () => void;
   onMainMenu: () => void;
   /** One formation row per human player (none in AI-only simulations). */
   formations: Array<{
@@ -43,7 +44,7 @@ export class PauseMenu {
 
     // --- Main pause panel (height grows with the number of formation rows)
     const rowH = 48;
-    const rows = 4 + handlers.formations.length;
+    const rows = (handlers.onRestart ? 4 : 3) + handlers.formations.length;
     const panelH = 80 + rows * rowH;
     const top = CY - panelH / 2;
     this.main = scene.add.container(0, 0);
@@ -65,7 +66,7 @@ export class PauseMenu {
         scene, CX, next(), f.label, FORMATION_IDS, Math.max(0, FORMATION_IDS.indexOf(f.value)),
         (v) => v, f.onChange, 320,
       )),
-      new Button(scene, CX, next(), t().restartMatch, handlers.onRestart, opts),
+      ...(handlers.onRestart ? [new Button(scene, CX, next(), t().restartMatch, handlers.onRestart, opts)] : []),
       new Button(scene, CX, next(), t().controls, () => this.showControls(true), opts),
       new Button(scene, CX, next(), t().mainMenu, handlers.onMainMenu, opts),
     ];

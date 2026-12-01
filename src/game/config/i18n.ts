@@ -137,6 +137,32 @@ export interface Strings {
   quitConfirm: string;
   yes: string;
   no: string;
+  // LAN
+  lan: string;
+  lanHost: string;
+  lanJoinIp: string;
+  lanSearching: string;
+  lanNoGames: string;
+  lanFull: string;
+  lanEnterIp: string;
+  lanConnecting: string;
+  lanFailed: (reason: string) => string;
+  lanVersion: (hostVersion: string) => string;
+  lanLobby: string;
+  lanYourAddress: (addresses: string) => string;
+  lanWaiting: string;
+  lanGuestJoined: string;
+  lanGuestReady: string;
+  lanReady: string;
+  lanNotReady: string;
+  lanPressReady: string;
+  lanWaitingHost: string;
+  lanHostSettings: string;
+  stadium: string;
+  stadiumChoice: (v: 'random' | StadiumId) => string;
+  connectionLost: string;
+  lanMatchEnded: string;
+  lanFirewall: string;
   // Game settings
   gameSpeed: string;
   gameSpeedName: (v: GameSpeed) => string;
@@ -265,6 +291,31 @@ const EN: Strings = {
   quitConfirm: 'QUIT THE GAME?',
   yes: 'YES',
   no: 'NO',
+  lan: 'LAN GAME',
+  lanHost: 'HOST A GAME',
+  lanJoinIp: 'JOIN BY IP',
+  lanSearching: 'LOOKING FOR GAMES ON YOUR NETWORK...',
+  lanNoGames: 'NO GAMES FOUND YET',
+  lanFull: 'FULL',
+  lanEnterIp: 'TYPE THE HOST ADDRESS, ENTER TO JOIN, ESC TO CANCEL',
+  lanConnecting: 'CONNECTING...',
+  lanFailed: (r) => `COULD NOT CONNECT (${r})`,
+  lanVersion: (v) => `DIFFERENT GAME VERSION (HOST: ${v})`,
+  lanLobby: 'LOBBY',
+  lanYourAddress: (a) => `YOUR ADDRESS: ${a}`,
+  lanWaiting: 'WAITING FOR PLAYER 2...',
+  lanGuestJoined: 'PLAYER 2 JOINED',
+  lanGuestReady: 'PLAYER 2 IS READY',
+  lanReady: 'READY',
+  lanNotReady: 'CANCEL READY',
+  lanPressReady: 'PRESS READY WHEN YOU ARE SET',
+  lanWaitingHost: 'WAITING FOR THE HOST TO START',
+  lanHostSettings: 'HOST SETTINGS',
+  stadium: 'STADIUM',
+  stadiumChoice: (v) => (v === 'random' ? 'RANDOM' : v === 'narodowy' ? 'NATIONAL' : 'ESTATE'),
+  connectionLost: 'CONNECTION LOST',
+  lanMatchEnded: 'BACK TO THE MENU...',
+  lanFirewall: 'WINDOWS MAY ASK TO ALLOW NETWORK ACCESS: ALLOW IT',
   gameSpeed: 'GAME SPEED',
   gameSpeedName: (v) => (v === 'slow' ? 'SLOW' : v === 'fast' ? 'FAST' : 'NORMAL'),
   passAssist: 'PASSES',
@@ -394,6 +445,31 @@ const PL: Strings = {
   quitConfirm: 'WYJŚĆ Z GRY?',
   yes: 'TAK',
   no: 'NIE',
+  lan: 'GRA W SIECI',
+  lanHost: 'ZAŁÓŻ GRĘ',
+  lanJoinIp: 'WPISZ IP',
+  lanSearching: 'SZUKAM GIER W SIECI...',
+  lanNoGames: 'NIE ZNALEZIONO JESZCZE GIER',
+  lanFull: 'PEŁNA',
+  lanEnterIp: 'WPISZ ADRES GOSPODARZA, ENTER = POŁĄCZ, ESC = ANULUJ',
+  lanConnecting: 'ŁĄCZENIE...',
+  lanFailed: (r) => `NIE UDAŁO SIĘ POŁĄCZYĆ (${r})`,
+  lanVersion: (v) => `INNA WERSJA GRY (GOSPODARZ: ${v})`,
+  lanLobby: 'POCZEKALNIA',
+  lanYourAddress: (a) => `TWÓJ ADRES: ${a}`,
+  lanWaiting: 'CZEKAM NA GRACZA 2...',
+  lanGuestJoined: 'GRACZ 2 DOŁĄCZYŁ',
+  lanGuestReady: 'GRACZ 2 JEST GOTOWY',
+  lanReady: 'GOTOWY',
+  lanNotReady: 'ANULUJ GOTOWOŚĆ',
+  lanPressReady: 'NACIŚNIJ GOTOWY, GDY BĘDZIESZ GOTÓW',
+  lanWaitingHost: 'CZEKAM NA START GOSPODARZA',
+  lanHostSettings: 'USTAWIENIA GOSPODARZA',
+  stadium: 'STADION',
+  stadiumChoice: (v) => (v === 'random' ? 'LOSOWY' : v === 'narodowy' ? 'NARODOWY' : 'BLOKOWISKO'),
+  connectionLost: 'POŁĄCZENIE PRZERWANE',
+  lanMatchEnded: 'POWRÓT DO MENU...',
+  lanFirewall: 'WINDOWS MOŻE ZAPYTAĆ O DOSTĘP DO SIECI: ZEZWÓL',
   gameSpeed: 'PRĘDKOŚĆ GRY',
   gameSpeedName: (v) => (v === 'slow' ? 'WOLNA' : v === 'fast' ? 'SZYBKA' : 'NORMALNA'),
   passAssist: 'PODANIA',

@@ -10,6 +10,7 @@ import { DIFFICULTIES, Difficulty, GAME_SPEEDS, GameSpeed } from '../../core/con
 import { ASSIST_MODES, AssistMode, settings } from '../config/Settings';
 import { initSimGlobal } from '../debug/SimReport';
 import { runUiFlowTest } from '../debug/UiFlowTest';
+import { runLanTest } from '../debug/LanTest';
 import type { MatchSceneData } from './MatchScene';
 
 export class BootScene extends Phaser.Scene {
@@ -31,6 +32,13 @@ export class BootScene extends Phaser.Scene {
     if (params.has('uitest')) {
       initSimGlobal(0);
       runUiFlowTest(this.game);
+      return;
+    }
+    // Automated LAN match between two desktop app instances, see debug/LanTest
+    const lanTest = params.get('lantest');
+    if (lanTest === 'host' || lanTest === 'guest') {
+      initSimGlobal(1);
+      runLanTest(this.game, lanTest, params.get('ip') ?? '127.0.0.1', Number.parseFloat(params.get('minutes') ?? '') || 0.5);
       return;
     }
     const sim = params.get('sim');

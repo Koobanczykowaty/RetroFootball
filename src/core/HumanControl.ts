@@ -357,6 +357,30 @@ export class HumanControl {
     }
   }
 
+  /**
+   * Network guest: copy the host's state of this human (see net/Snapshot).
+   * The guest never runs update(); this only feeds the hints and markers.
+   */
+  applyRemote(
+    s: { controlledId: number | null; chargeKind: ChargeKind | null; chargeMs: number; heldDir: [number, number]; pendingAerial: boolean },
+    players: readonly Player[],
+  ): void {
+    const p = s.controlledId === null ? null : players.find((q) => q.id === s.controlledId) ?? null;
+    if (p !== this.current) {
+      this.release();
+      if (p) {
+        this.current = p;
+        this.ctx.world.controlled[this.team].push(p);
+      }
+    }
+    this.chargeKind = s.chargeKind;
+    this.chargeMs = s.chargeMs;
+    this.heldDir = { x: s.heldDir[0], y: s.heldDir[1] };
+    this.pendingAerial = s.pendingAerial && p
+      ? { kind: 'shot', quality: 0, kickId: this.ctx.world.ball.kickId, player: p, deadlineMs: 0 }
+      : null;
+  }
+
   /** Kickoff: start on the given player with a clean input state (call release() on every human first). */
   resetForKickoff(startOn: Player): void {
     this.setControlled(startOn);

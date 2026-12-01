@@ -18,7 +18,9 @@ import type { MatchEvent } from '../../core/MatchEvents';
 import { MatchSimulation } from '../../core/MatchSimulation';
 import { recordResult } from '../../core/logic/Tournament';
 import type { MatchState } from '../../core/systems/MatchSystem';
-import type { InputSource, RawInput } from '../../core/systems/InputTypes';
+import { EMPTY_RAW, InputSource, RawInput } from '../../core/systems/InputTypes';
+import { applySnapshot, Snapshot, takeSnapshot } from '../../core/net/Snapshot';
+import { lan, LanRole, NetMatchSetup } from '../net/LanSession';
 import { AssetGenerator } from '../assets/AssetGenerator';
 import { BotInput } from '../debug/BotInput';
 import { SimReport, recordSimMatch } from '../debug/SimReport';
@@ -65,6 +67,10 @@ export interface MatchSceneData {
   seed?: number;
   /** A tournament match (see TournamentScene); the result is saved at full time. */
   tournament?: TournamentMatch;
+  /** A LAN match (see LanLobbyScene): host runs it, guest draws the host's snapshots. */
+  net?: { role: LanRole; setup: NetMatchSetup };
+  /** LAN test: a bot plays the local human. */
+  lanBot?: boolean;
 }
 
 /** A tournament fixture to play: home team on side 0. */
@@ -108,8 +114,8 @@ export class MatchScene extends Phaser.Scene {
   private mode: GameMode = '1p';
   /** Teams controlled by humans, in player order (P1 first; the same team twice in co-op). */
   private humanTeams: number[] = [];
-  /** Each human's input devices, in player order. */
-  private devices: InputSystem[] = [];
+  /** Each human's input devices, in player order (null: a LAN player on the other machine). */
+  private devices: Array<InputSystem | null> = [];
   private resumedAt = 0;
   private wasPowerShot = false;
   private stadium: StadiumId = 'narodowy';
@@ -119,6 +125,12 @@ export class MatchScene extends Phaser.Scene {
   private bot: BotInput | null = null;
   /** Controller Menu/View presses (pause, mute) — any controller. */
   private readonly padEdges = new PadEdges();
+  /** LAN: our role, the latest input from the guest (host), snapshots to draw (guest). */
+  private net: { role: LanRole; setup: NetMatchSetup } | null = null;
+  private remoteRaw: RawInput = { ...EMPTY_RAW };
+  private pendingSnaps: Snapshot[] = [];
+  private netOff: Array<() => void> = [];
+  private netEnded = false;
 
   constructor() {
     super({ key: 'MatchScene' });
@@ -129,7 +141,12 @@ export class MatchScene extends Phaser.Scene {
     this.mode = data.sim ? (data.simTwoPlayer ? '2p' : data.simCoop ? 'coop' : '1p') : (data.mode ?? '1p');
     const keyboardTeam = data.playerTeam ?? 0;
     const tour = data.tournament;
-    if (tour) {
+    this.net = data.net ?? null;
+    if (this.net) {
+      // LAN: P1 is the host, P2 the guest (versus: other side; co-op: same side)
+      this.humanTeams = this.net.setup.humans.map((h) => h.team);
+      this.mode = this.net.setup.mode === 'coop' ? 'coop' : '2p';
+    } else if (tour) {
       // One human plays against the CPU like Quick Match; two play each other (P1 = home)
       this.humanTeams = [...tour.humanSides].sort();
       this.mode = this.humanTeams.length === 2 ? '2p' : '1p';
@@ -144,6 +161,18 @@ export class MatchScene extends Phaser.Scene {
     this.playerViews = [];
     this.wasPowerShot = false;
     this.bot = null;
+    this.remoteRaw = { ...EMPTY_RAW };
+    this.pendingSnaps = [];
+    this.netEnded = false;
+  }
+
+  /** LAN: index of the human on this machine (host P1, guest P2); null = all local. */
+  private get localIndex(): number | null {
+    return this.net ? (this.net.role === 'host' ? 0 : 1) : null;
+  }
+
+  private get isGuest(): boolean {
+    return this.net?.role === 'guest';
   }
 
   private get world() {
@@ -158,7 +187,10 @@ export class MatchScene extends Phaser.Scene {
     // The two teams (with the user's kits) and their match sprites, before any player exists
     // (the simulation picks two random teams, so every team gets played)
     let ids = [settings.teamP1, settings.teamP2];
-    if (this.sceneData.tournament) {
+    const net = this.net?.setup;
+    if (net) {
+      ids = [...net.teams];
+    } else if (this.sceneData.tournament) {
       ids = [this.sceneData.tournament.home, this.sceneData.tournament.away];
     } else if (this.sceneData.sim) {
       const a = TEAMS[Math.floor(Math.random() * TEAMS.length)].id;
@@ -169,7 +201,7 @@ export class MatchScene extends Phaser.Scene {
     AssetGenerator.generatePlayerSprites(this, this.teams);
     // A random stadium every match (?stadium=narodowy|blokowisko forces one, for testing)
     const forced = new URLSearchParams(window.location.search).get('stadium');
-    this.stadium = (STADIUMS as readonly string[]).includes(forced ?? '')
+    this.stadium = net ? net.stadium : (STADIUMS as readonly string[]).includes(forced ?? '')
       ? (forced as StadiumId)
       : STADIUMS[Math.floor(Math.random() * STADIUMS.length)];
     new Pitch(this, this.stadium);
@@ -183,13 +215,23 @@ export class MatchScene extends Phaser.Scene {
       if (playerIndex === 1) return settings.formationP2;
       return randomFormation();
     };
-    const difficulty = AI_PROFILES[settings.difficulty];
+    const difficulty = AI_PROFILES[net ? net.difficulty : settings.difficulty];
     const profileFor = (team: number) => (this.humanTeams.includes(team) ? TEAMMATE_PROFILE : difficulty);
 
     if (this.sceneData.sim) this.sim = new SimReport(this.sceneData.simIndex ?? 0);
 
     // The match itself (core)
-    this.simulation = new MatchSimulation({
+    // (LAN: both sides build it from the host's setup; the guest never steps it)
+    this.simulation = new MatchSimulation(net ? {
+      seed: net.seed,
+      minutes: net.minutes,
+      mustHaveWinner: false,
+      formations: [...net.formations],
+      profiles: [profileFor(0), profileFor(1)],
+      humans: [...net.humans],
+      speedScale: GAME_SPEED_SCALE[net.speed],
+      telemetry: this.isGuest ? null : this.sim,
+    } : {
       seed: this.sceneData.seed ?? randomSeed(),
       minutes: this.sceneData.sim ? (this.sceneData.simMinutes ?? 1) : settings.matchMinutes,
       mustHaveWinner: this.sceneData.tournament?.cup ?? !!this.sceneData.simCup,
@@ -216,6 +258,16 @@ export class MatchScene extends Phaser.Scene {
       return input;
     };
     this.devices = this.humanTeams.map((team, i) => {
+      if (this.net) {
+        // LAN: only this machine's human has devices; the other one's input
+        // arrives over the network (host) or isn't needed (guest)
+        if (i !== this.localIndex) return null;
+        if (this.sceneData.lanBot) {
+          return inputFrom(new BotInput(() => this.world, undefined, team,
+            () => this.simulation.humans[i]?.controlled ?? null));
+        }
+        return inputFrom(new KeyboardInput(this), new GamepadInput());
+      }
       if (this.sceneData.simTwoPlayer || this.sceneData.simCoop) {
         // Test: one bot per human, each through its own HumanControl
         return inputFrom(new BotInput(() => this.world, undefined, team,
@@ -236,7 +288,10 @@ export class MatchScene extends Phaser.Scene {
       }
       return input;
     });
-    this.huds = this.simulation.humans.map((h) => new HumanHud(this, this.simulation, h));
+    // On-pitch hints: every local human (LAN: only ours)
+    this.huds = this.simulation.humans
+      .filter((_, i) => this.localIndex === null || i === this.localIndex)
+      .map((h) => new HumanHud(this, this.simulation, h));
     this.padEdges.sync();
 
     // UI
@@ -244,16 +299,22 @@ export class MatchScene extends Phaser.Scene {
     this.hud = new HUD(this, tags, this.mode !== '2p' && this.humanTeams.length > 0 ? settings.difficulty : undefined);
     this.overlay = new MatchOverlay(this);
     const humans = this.simulation.humans;
+    // LAN: no restart; MAIN MENU leaves the game (which ends it for both);
+    // one formation row for our own team (the guest's change goes to the host)
+    const formationHumans = this.net
+      ? [humans[this.localIndex!]]
+      : (this.mode === 'coop' ? humans.slice(0, 1) : humans);
     this.pauseMenu = new PauseMenu(this, {
       onResume: () => this.resume(),
-      onRestart: () => this.restartMatch(),
-      onMainMenu: () => this.scene.start('MenuScene'),
+      onRestart: this.net ? undefined : () => this.restartMatch(),
+      onMainMenu: () => this.leaveToMenu(),
       // Co-op: one row for the shared formation (either player can change it)
-      formations: (this.mode === 'coop' ? humans.slice(0, 1) : humans).map((h, i) => ({
-        label: this.mode === '2p' ? t().playerFormation(i + 1) : t().formation,
+      formations: formationHumans.map((h, i) => ({
+        label: this.mode === '2p' && !this.net ? t().playerFormation(i + 1) : t().formation,
         value: this.simulation.formations[h.team],
         onChange: (id: FormationId) => {
-          this.simulation.changeFormation(h.team, id);
+          if (this.isGuest) lan.send({ t: 'formation', id });
+          else this.simulation.changeFormation(h.team, id);
           // Also used for the next matches
           if (i === 0) settings.formation = id;
           else settings.formationP2 = id;
@@ -271,6 +332,7 @@ export class MatchScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown, this);
 
     if (this.sceneData.simHuman) this.scheduleScriptedTests();
+    if (this.net) this.listenToPeer();
 
     this.syncMarkers();
     this.overlay.showBanner(t().kickOffBanner, t().stadiumName(this.stadium));
@@ -291,16 +353,23 @@ export class MatchScene extends Phaser.Scene {
       else if (cmd === 'mute') soundManager.toggle();
     }
 
-    this.simulation.step(Math.min(delta, 50), this.readInputs());
-    this.processEvents();
+    if (this.isGuest) {
+      // LAN guest: send what we hold, draw what the host sent
+      if (!this.netEnded) lan.sendInput(this.devices[1]?.read() ?? EMPTY_RAW);
+      this.applySnapshots();
+    } else {
+      this.simulation.step(Math.min(delta, 50), this.readInputs());
+      const events = this.processEvents();
+      if (this.net && !this.netEnded) lan.sendSnapshot(takeSnapshot(this.simulation, events));
+    }
 
     // Power shot feedback
     const ball = this.world.ball;
     if (ball.isPowerShot && !this.wasPowerShot) this.cameras.main.shake(120, 0.003);
     this.wasPowerShot = ball.isPowerShot;
 
-    // Draw
-    const dt = this.simulation.lastDt;
+    // Draw (the guest's animation time is that of the snapshots drawn this frame)
+    const dt = this.isGuest ? this.guestDt : this.simulation.lastDt;
     this.syncMarkers();
     for (const v of this.playerViews) v.update(dt * 1000);
     this.ballView.update(dt);
@@ -310,9 +379,78 @@ export class MatchScene extends Phaser.Scene {
     for (const h of this.huds) h.draw(this.fx);
   }
 
-  /** What every human holds right now, in player order. */
+  /** What every human holds right now, in player order (LAN host: the guest's from the network). */
   private readInputs(): RawInput[] {
-    return this.devices.map((d) => d.read());
+    return this.devices.map((d) => (d ? d.read() : this.remoteRaw));
+  }
+
+  // ============================================================ LAN
+
+  private guestDt = 0;
+
+  private listenToPeer(): void {
+    this.netOff.push(
+      lan.onInput.on((raw) => { this.remoteRaw = raw; }),
+      lan.onSnapshot.on((s) => this.pendingSnaps.push(s)),
+      lan.onControl.on((c) => {
+        if (this.isGuest) return;
+        if (c.t === 'pause') this.pause();
+        else if (c.t === 'resume') this.resume();
+        else if (c.t === 'formation') this.simulation.changeFormation(this.simulation.humans[1].team, c.id);
+      }),
+      lan.onStatus.on((s) => {
+        if (s === 'closed') this.onPeerLost();
+      }),
+    );
+  }
+
+  /** Guest: draw every snapshot that arrived since the last frame, in order. */
+  private applySnapshots(): void {
+    this.guestDt = 0;
+    const snaps = this.pendingSnaps;
+    this.pendingSnaps = [];
+    for (const s of snaps) {
+      applySnapshot(this.simulation, s);
+      this.guestDt += s.dt;
+      this.sim?.event('snap');
+      for (const e of s.events) this.onEvent(e);
+    }
+    // The pause menu follows the host's pause state
+    const paused = this.simulation.isPaused();
+    if (paused && !this.pauseMenu.visible && !this.netEnded) {
+      this.pauseMenu.show();
+      this.tweens.pauseAll();
+    } else if (!paused && this.pauseMenu.visible) {
+      this.pauseMenu.hide();
+      this.tweens.resumeAll();
+    }
+  }
+
+  /** The other player left or the connection dropped: the match ends. */
+  private onPeerLost(): void {
+    if (this.netEnded) return;
+    this.netEnded = true;
+    // After the final whistle: the result panel stays (its buttons lead back to the LAN screens)
+    if (this.simulation.state === 'fulltime') {
+      this.sim?.event('peerLeftAfterFulltime');
+      return;
+    }
+    if (!this.isGuest) this.simulation.pause();
+    this.pauseMenu.hide();
+    this.overlay.setDim(0.6);
+    this.overlay.showBanner(t().connectionLost, t().lanMatchEnded);
+    this.sim?.event('peerLost');
+    this.time.delayedCall(3000, () => this.leaveToMenu());
+  }
+
+  /** MAIN MENU (pause menu / full time): LAN games are left for good. */
+  private leaveToMenu(): void {
+    if (this.net) {
+      lan.leave();
+      this.scene.start('LanScene');
+    } else {
+      this.scene.start('MenuScene');
+    }
   }
 
   /** Selection markers follow whoever each human steers. */
@@ -324,8 +462,10 @@ export class MatchScene extends Phaser.Scene {
 
   // =========================================================== events
 
-  private processEvents(): void {
-    for (const e of this.simulation.drainEvents()) this.onEvent(e);
+  private processEvents(): MatchEvent[] {
+    const events = this.simulation.drainEvents();
+    for (const e of events) this.onEvent(e);
+    return events;
   }
 
   private onEvent(e: MatchEvent): void {
@@ -353,6 +493,8 @@ export class MatchScene extends Phaser.Scene {
   }
 
   private onStateChange(from: MatchState, to: MatchState): void {
+    // (The host's simulation reports its own states; the guest records what it was sent)
+    if (this.isGuest) this.sim?.state(to);
     switch (to) {
       case 'kickoff':
         this.ballView.clearTrail();
@@ -495,7 +637,14 @@ export class MatchScene extends Phaser.Scene {
         [`${s.tackles[0]}`, t().statTackles, `${s.tackles[1]}`],
       ],
     };
-    if (this.sceneData.tournament) {
+    if (this.net) {
+      // LAN: back to the lobby (the host sends the lobby again), or leave
+      const toLobby = () => {
+        if (!this.isGuest) lan.backToLobby();
+        this.scene.start('LanLobbyScene');
+      };
+      this.overlay.showFulltime(info, toLobby, () => this.leaveToMenu(), t().lanLobby);
+    } else if (this.sceneData.tournament) {
       // Save the result; the first button goes back to the tournament
       this.recordTournamentResult(this.sceneData.tournament);
       this.overlay.showFulltime(info, () => this.scene.start('TournamentScene'), () => this.scene.start('MenuScene'),
@@ -553,7 +702,8 @@ export class MatchScene extends Phaser.Scene {
 
   private onBlur(): void {
     // Auto-pause when the window loses focus
-    if (this.humanTeams.length > 0 && !this.sceneData.sim && this.scene.isActive()) this.pause();
+    // (Not in LAN: a window losing focus would stop the other player's game too)
+    if (this.humanTeams.length > 0 && !this.sceneData.sim && !this.net && this.scene.isActive()) this.pause();
   }
 
   private togglePause(event?: KeyboardEvent): void {
@@ -561,10 +711,20 @@ export class MatchScene extends Phaser.Scene {
     else this.pause(event);
   }
 
+  /** LAN guest: pausing and resuming are requests to the host. */
+  private requestPause(paused: boolean): void {
+    if (!this.netEnded) lan.send({ t: paused ? 'pause' : 'resume' });
+  }
+
   /** @param openedBy key event that triggered the pause (the menu ignores it). */
   private pause(openedBy?: KeyboardEvent): void {
+    if (this.netEnded) return;
     // Ignore the same key event that just closed the menu
     if (performance.now() - this.resumedAt < 150) return;
+    if (this.isGuest) {
+      this.requestPause(true);
+      return;
+    }
     if (!this.simulation.pause()) return;
     // A goal slow motion is cut short: the pause menu must not be zoomed
     this.processEvents();
@@ -574,6 +734,11 @@ export class MatchScene extends Phaser.Scene {
 
   private resume(): void {
     if (!this.simulation.isPaused()) return;
+    if (this.isGuest) {
+      this.requestPause(false);
+      this.resumedAt = performance.now();
+      return;
+    }
     // Keys held while the menu was open need a fresh press
     this.simulation.resume(this.readInputs());
     this.pauseMenu.hide();
@@ -694,10 +859,12 @@ export class MatchScene extends Phaser.Scene {
     kb?.off('keydown-P', this.onPauseKey, this);
     kb?.off('keydown-M', this.onMuteKey, this);
     this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur, this);
-    for (const d of this.devices) d.destroy();
+    for (const d of this.devices) d?.destroy();
     this.devices = [];
     for (const h of this.huds) h.destroy();
     this.huds = [];
+    for (const off of this.netOff) off();
+    this.netOff = [];
     this.sim = null;
     soundManager.stopCrowd();
   }

@@ -92,6 +92,8 @@ export class MenuScene extends Phaser.Scene {
       [s.controls, () => this.scene.start('ControlsScene')],
       [s.settings, () => this.scene.start('SettingsScene')],
     ];
+    // LAN play needs the desktop app (a browser can't host or discover games)
+    if (desktopApp()) entries.splice(2, 0, [s.lan, () => this.scene.start('LanScene')]);
     if (hasTournamentInProgress()) entries.unshift([s.continueTournament, () => this.scene.start('TournamentScene')]);
     const y0 = 214;
     const gap = entries.length > 6 ? 40 : 44;
