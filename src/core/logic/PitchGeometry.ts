@@ -15,40 +15,35 @@ export const GOAL_TOP = PITCH_CY - PITCH.goalWidth / 2;
 export const GOAL_BOTTOM = PITCH_CY + PITCH.goalWidth / 2;
 
 /**
- * Teams change ends at half time. First half: team 0 attacks right, team 1
- * left. Second half: reversed. All direction helpers below respect this, so
- * gameplay code must use them instead of checking team indices.
+ * Which end each team attacks. Teams change ends at half time. First half:
+ * team 0 attacks right, team 1 left. Second half: reversed. One instance per
+ * match (`MatchWorld.sides`), so several matches can run in one process.
+ * Gameplay code must use these helpers instead of checking team indices.
  */
-let sidesSwapped = false;
+export class PitchSides {
+  constructor(public swapped = false) {}
 
-export function setSidesSwapped(swapped: boolean): void {
-  sidesSwapped = swapped;
-}
+  /** +1 if the team attacks to the right, -1 if to the left (depends on the half). */
+  attackDir(team: number): number {
+    const dir = team === 0 ? 1 : -1;
+    return this.swapped ? -dir : dir;
+  }
 
-export function areSidesSwapped(): boolean {
-  return sidesSwapped;
-}
+  /** X of the goal line this team attacks. */
+  opponentGoalX(team: number): number {
+    return this.attackDir(team) > 0 ? PITCH_RIGHT : PITCH_LEFT;
+  }
 
-/** +1 if the team attacks to the right, -1 if to the left (depends on the half). */
-export function attackDir(team: number): number {
-  const dir = team === 0 ? 1 : -1;
-  return sidesSwapped ? -dir : dir;
-}
+  /** X of the goal line this team defends. */
+  ownGoalX(team: number): number {
+    return this.attackDir(team) > 0 ? PITCH_LEFT : PITCH_RIGHT;
+  }
 
-/** X of the goal line this team attacks. */
-export function opponentGoalX(team: number): number {
-  return attackDir(team) > 0 ? PITCH_RIGHT : PITCH_LEFT;
-}
-
-/** X of the goal line this team defends. */
-export function ownGoalX(team: number): number {
-  return attackDir(team) > 0 ? PITCH_LEFT : PITCH_RIGHT;
-}
-
-/** Team defending the goal on `side` (0 = left goal, 1 = right goal). */
-export function teamDefendingSide(side: number): number {
-  const leftDefender = attackDir(0) > 0 ? 0 : 1;
-  return side === 0 ? leftDefender : 1 - leftDefender;
+  /** Team defending the goal on `side` (0 = left goal, 1 = right goal). */
+  teamDefendingSide(side: number): number {
+    const leftDefender = this.attackDir(0) > 0 ? 0 : 1;
+    return side === 0 ? leftDefender : 1 - leftDefender;
+  }
 }
 
 export function clamp(v: number, min: number, max: number): number {
@@ -144,11 +139,11 @@ export function predictBallCrossing(
 }
 
 /** Absolute formation position for a team (team 0 on the left). */
-export function formationPosition(team: number, pos: FormationPosition): { x: number; y: number } {
+export function formationPosition(sides: PitchSides, team: number, pos: FormationPosition): { x: number; y: number } {
   const halfW = PITCH.width / 2;
   const halfH = PITCH.height / 2;
   return {
-    x: PITCH_CX - attackDir(team) * pos.x * halfW,
+    x: PITCH_CX - sides.attackDir(team) * pos.x * halfW,
     y: PITCH_CY + pos.y * halfH * 0.7,
   };
 }
@@ -166,13 +161,13 @@ export function kickoffTakerIndex(formation: readonly FormationPosition[]): numb
 
 /** Starting positions for all of a team's players at kickoff. */
 export function kickoffPositions(
-  team: number, isKickingOff: boolean, formation: readonly FormationPosition[],
+  sides: PitchSides, team: number, isKickingOff: boolean, formation: readonly FormationPosition[],
 ): Array<{ x: number; y: number }> {
   const taker = kickoffTakerIndex(formation);
-  const dir = attackDir(team);
+  const dir = sides.attackDir(team);
   const r = PITCH.centerCircleRadius;
   return formation.map((pos, i) => {
-    const p = formationPosition(team, pos);
+    const p = formationPosition(sides, team, pos);
     if (isKickingOff && i === taker) {
       // The taker stands on the ball at the centre spot
       p.x = PITCH_CX - dir * 14;

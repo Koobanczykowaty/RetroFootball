@@ -19,8 +19,7 @@ import { Player } from './entities/Player';
 import { HumanControl, HumanOptions } from './HumanControl';
 import { createStats, MatchWorld } from './logic/MatchWorld';
 import {
-  PITCH_CX, PITCH_CY, attackDir, formationPosition, kickoffPositions, kickoffTakerIndex, ownGoalX, setSidesSwapped,
-  teamDefendingSide,
+  PITCH_CX, PITCH_CY, formationPosition, kickoffPositions, kickoffTakerIndex, PitchSides,
 } from './logic/PitchGeometry';
 import type { MatchEvent, Telemetry } from './MatchEvents';
 import { Rng } from './Rng';
@@ -74,8 +73,8 @@ export class MatchSimulation {
   lastDt = 0;
 
   constructor(opts: MatchOptions) {
-    // First half: team 0 attacks right
-    setSidesSwapped(false);
+    // First half: team 0 attacks right (sides belong to this match only)
+    const sides = new PitchSides(false);
     this.profiles = opts.profiles;
     this.speedScale = opts.speedScale;
     this.telemetry = opts.telemetry ?? null;
@@ -86,8 +85,8 @@ export class MatchSimulation {
     const teams: [Player[], Player[]] = [[], []];
     for (let t = 0; t < 2; t++) {
       FORMATIONS[this.formations[t]].forEach((pos, i) => {
-        const home = formationPosition(t, pos);
-        teams[t].push(new Player(t * 10 + i, t, pos, home.x, home.y));
+        const home = formationPosition(sides, t, pos);
+        teams[t].push(new Player(t * 10 + i, t, pos, home.x, home.y, sides));
       });
     }
     this.world = {
@@ -98,6 +97,7 @@ export class MatchSimulation {
       stats: createStats(),
       rng,
       events: [],
+      sides,
     };
 
     this.match = new MatchSystem(opts.minutes, rng.int(2), opts.mustHaveWinner);
@@ -213,7 +213,7 @@ export class MatchSimulation {
 
     const side = this.ball.checkGoal();
     // The team defending that goal concedes (sides change at half time)
-    if (side >= 0) this.onGoal(1 - teamDefendingSide(side));
+    if (side >= 0) this.onGoal(1 - this.world.sides.teamDefendingSide(side));
 
     this.tickTimers(dt * 1000);
     if (this.telemetry) {
@@ -247,7 +247,7 @@ export class MatchSimulation {
     for (const team of this.world.teams) {
       const field = team.filter((q) => q.role !== 'goalkeeper');
       // Defensive cover: are all of this team's defenders in the opponent's half?
-      const dir = attackDir(team[0].teamIndex);
+      const dir = this.world.sides.attackDir(team[0].teamIndex);
       const defenders = field.filter((q) => q.role === 'defender');
       if (defenders.length > 0 && defenders.every((q) => (q.x - PITCH_CX) * dir > 20)) tel.event('backLineEmpty');
       for (const a of field) {
@@ -290,7 +290,7 @@ export class MatchSimulation {
           const b = this.ball;
           const stillOurs = b.ownerTeam === team || (b.isFree && b.lastTouchTeam === team);
           if (!stillOurs || this.match.state !== 'playing') return;
-          const moved = (passer.x - x0) * attackDir(team);
+          const moved = (passer.x - x0) * this.world.sides.attackDir(team);
           this.telemetry?.event(moved >= 0 ? `${prefix}Forward` : `${prefix}Back`);
           this.telemetry?.add(`${prefix}MovedPx`, Math.round(moved));
         },
@@ -315,7 +315,7 @@ export class MatchSimulation {
     if (mine.length <= 1) return mine[0] ?? null;
     const steering = mine.find((h) => h.controlled === p);
     if (steering) return steering;
-    const ref = p.role === 'goalkeeper' ? { x: ownGoalX(p.teamIndex), y: PITCH_CY } : p;
+    const ref = p.role === 'goalkeeper' ? { x: this.world.sides.ownGoalX(p.teamIndex), y: PITCH_CY } : p;
     let best: HumanControl | null = null;
     let bestD = Infinity;
     for (const h of mine) {
@@ -345,7 +345,7 @@ export class MatchSimulation {
       this.resetPositions();
       if (from === 'halftime' && this.telemetry) {
         // Test check: everyone lines up in their (new) own half, team 0's keeper on the right
-        const inOwnHalf = this.world.players.every((q) => (q.x - PITCH_CX) * attackDir(q.teamIndex) <= 0);
+        const inOwnHalf = this.world.players.every((q) => (q.x - PITCH_CX) * this.world.sides.attackDir(q.teamIndex) <= 0);
         const keeper0Right = this.world.teams[0][0].x > PITCH_CX;
         this.telemetry.event(inOwnHalf && keeper0Right ? 'swapOk' : 'swapWrong');
       }
@@ -393,9 +393,9 @@ export class MatchSimulation {
 
   /** Second half: teams swap ends; formation homes are mirrored accordingly. */
   private changeEnds(): void {
-    setSidesSwapped(true);
+    this.world.sides.swapped = true;
     for (const p of this.world.players) {
-      const home = formationPosition(p.teamIndex, p.formation);
+      const home = formationPosition(this.world.sides, p.teamIndex, p.formation);
       p.homeX = home.x;
       p.homeY = home.y;
     }
@@ -410,7 +410,7 @@ export class MatchSimulation {
     if (this.formations[team] === id) return;
     this.formations[team] = id;
     const slots = FORMATIONS[id];
-    this.world.teams[team].forEach((p, i) => p.setFormationSlot(slots[i], formationPosition(team, slots[i])));
+    this.world.teams[team].forEach((p, i) => p.setFormationSlot(slots[i], formationPosition(this.world.sides, team, slots[i])));
     this.ai.reset(); // re-think shape positions right away
     this.telemetry?.event('formationChanged');
   }
@@ -418,7 +418,7 @@ export class MatchSimulation {
   private resetPositions(): void {
     const kickoffTeam = this.match.data.kickoffTeam;
     for (let t = 0; t < 2; t++) {
-      const positions = kickoffPositions(t, t === kickoffTeam, FORMATIONS[this.formations[t]]);
+      const positions = kickoffPositions(this.world.sides, t, t === kickoffTeam, FORMATIONS[this.formations[t]]);
       this.world.teams[t].forEach((p, i) => p.placeAt(positions[i].x, positions[i].y));
     }
 

@@ -13,7 +13,6 @@ import type { MatchSimulation } from '../MatchSimulation';
 import type { MatchStats } from '../logic/MatchWorld';
 import type { FormationId, PlayerRole } from '../config/GameplayConfig';
 import type { MatchData } from '../systems/MatchSystem';
-import { areSidesSwapped, setSidesSwapped } from '../logic/PitchGeometry';
 
 type PlayerSnap = [
   x: number, y: number, vx: number, vy: number, facingX: number, facingY: number,
@@ -73,7 +72,7 @@ export function takeSnapshot(sim: MatchSimulation, events: MatchEvent[]): Snapsh
       heldDir: [h.heldDir.x, h.heldDir.y],
       pendingAerial: h.pendingAerial !== null,
     })),
-    sidesSwapped: areSidesSwapped(),
+    sidesSwapped: sim.world.sides.swapped,
     dt: r3(sim.lastDt),
     events,
   };
@@ -110,5 +109,5 @@ export function applySnapshot(sim: MatchSimulation, s: Snapshot): void {
   sim.formations[1] = s.formations[1];
   s.humans.forEach((hs, i) => sim.humans[i]?.applyRemote(hs, w.players));
   sim.lastDt = s.dt;
-  setSidesSwapped(s.sidesSwapped);
+  sim.world.sides.swapped = s.sidesSwapped;
 }

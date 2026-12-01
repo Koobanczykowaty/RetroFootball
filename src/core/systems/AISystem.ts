@@ -12,7 +12,7 @@ import { canStrikeNow } from '../logic/Aerial';
 import { ballOwner, MatchWorld } from '../logic/MatchWorld';
 import {
   GOAL_BOTTOM, GOAL_TOP, PITCH_BOTTOM, PITCH_CX, PITCH_CY, PITCH_LEFT, PITCH_RIGHT, PITCH_TOP,
-  attackDir, clamp, distance, laneClearance, normalize, opponentGoalX, ownGoalX, predictBallCrossing,
+  clamp, distance, laneClearance, normalize, predictBallCrossing,
 } from '../logic/PitchGeometry';
 import type { ActionSystem } from './ActionSystem';
 
@@ -134,8 +134,8 @@ export class AISystem {
     if (this.world.rng.next() >= profile.aerialChance) return false;
 
     const quality = profile.aerialSkill + this.world.rng.next() * (1 - profile.aerialSkill);
-    const fwd = attackDir(p.teamIndex);
-    const nearGoal = distance(p.x, p.y, opponentGoalX(p.teamIndex), PITCH_CY) < profile.shootRange * 1.1;
+    const fwd = this.world.sides.attackDir(p.teamIndex);
+    const nearGoal = distance(p.x, p.y, this.world.sides.opponentGoalX(p.teamIndex), PITCH_CY) < profile.shootRange * 1.1;
     const kind = nearGoal ? 'shot' : 'pass';
     const aimY = (this.world.rng.next() - 0.5) * 1.6;
     const zone = this.actions.aerial(p, kind, quality, aimY, nearGoal ? 0 : fwd, 0, profile.shotAccuracy);
@@ -209,11 +209,11 @@ export class AISystem {
    */
   private supportRun(p: Player, dt: number): void {
     const ball = this.world.ball;
-    const dir = attackDir(p.teamIndex);
+    const dir = this.world.sides.attackDir(p.teamIndex);
     // Forwards may go up to the edge of the box; a defender only just past halfway
     const limitX = p.role === 'defender'
       ? PITCH_CX + dir * PLAYER.defenderSupportRunLimit
-      : opponentGoalX(p.teamIndex) - dir * (PITCH.penaltyAreaHeight * 0.6);
+      : this.world.sides.opponentGoalX(p.teamIndex) - dir * (PITCH.penaltyAreaHeight * 0.6);
     let tx = Math.max((ball.x + dir * PLAYER.supportRunLead) * dir, (p.x + dir * 40) * dir) * dir;
     if ((tx - limitX) * dir > 0) tx = limitX;
     let ty = clamp(p.y, PITCH_TOP + 30, PITCH_BOTTOM - 30);
@@ -228,7 +228,7 @@ export class AISystem {
   private chooseShapePosition(p: Player, mind: Mind): void {
     const ball = this.world.ball;
     const team = p.teamIndex;
-    const dir = attackDir(team);
+    const dir = this.world.sides.attackDir(team);
     const halfW = PITCH.width / 2;
     const carrier = ballOwner(this.world);
     const teamHasBall = ball.ownerTeam === team || (ball.isFree && ball.lastTouchTeam === team);
@@ -254,7 +254,7 @@ export class AISystem {
 
       // The nearest defender covers between the carrier and our goal
       if (oppHasBall && carrier && p.role === 'defender' && this.isNearestDefender(p, carrier)) {
-        const gx = ownGoalX(team);
+        const gx = this.world.sides.ownGoalX(team);
         if (Math.abs(carrier.x - gx) < 380) {
           x = gx + (carrier.x - gx) * 0.45;
           y = PITCH_CY + (carrier.y - PITCH_CY) * 0.6;
@@ -321,8 +321,8 @@ export class AISystem {
 
   private updateCarrier(p: Player, dt: number, profile: AIProfile): void {
     const team = p.teamIndex;
-    const dir = attackDir(team);
-    const goalX = opponentGoalX(team);
+    const dir = this.world.sides.attackDir(team);
+    const goalX = this.world.sides.opponentGoalX(team);
     const opponents = this.world.teams[1 - team];
     const mind = this.mind(p);
     const distGoal = distance(p.x, p.y, goalX, PITCH_CY);
@@ -399,7 +399,7 @@ export class AISystem {
 
   private bestPassTarget(p: Player): { player: Player; score: number; dist: number } | null {
     const team = p.teamIndex;
-    const dir = attackDir(team);
+    const dir = this.world.sides.attackDir(team);
     const opponents = this.world.teams[1 - team];
     let best: { player: Player; score: number; dist: number } | null = null;
 
@@ -422,8 +422,8 @@ export class AISystem {
   private updateGoalkeeper(gk: Player, dt: number, profile: AIProfile): void {
     const ball = this.world.ball;
     const team = gk.teamIndex;
-    const lineX = ownGoalX(team);
-    const out = attackDir(team);
+    const lineX = this.world.sides.ownGoalX(team);
+    const out = this.world.sides.attackDir(team);
 
     if (gk.hasBall) {
       gk.decelerate(dt);

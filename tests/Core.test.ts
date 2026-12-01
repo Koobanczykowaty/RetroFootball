@@ -67,26 +67,44 @@ function options(seed: number): MatchOptions {
   };
 }
 
-/** Play a whole match headless (uneven frame times, like a real browser) and fingerprint it. */
-function playMatch(seed: number): { fingerprint: string; frames: number; states: string[] } {
-  const sim = new MatchSimulation(options(seed));
-  const states: string[] = [];
-  let frame = 0;
-  while (sim.state !== 'fulltime' && frame < 40_000) {
-    const ms = 14 + (frame % 5); // 14..18 ms
-    sim.step(ms, [scriptedInput(frame)]);
-    for (const e of sim.drainEvents()) if (e.type === 'state') states.push(e.to);
-    frame++;
+/** A match being played headless with uneven frame times, like a real browser. */
+class HeadlessRun {
+  readonly sim: MatchSimulation;
+  readonly states: string[] = [];
+  frames = 0;
+
+  constructor(seed: number) {
+    this.sim = new MatchSimulation(options(seed));
   }
-  const w = sim.world;
-  const fingerprint = JSON.stringify({
-    score: sim.match.data.score,
-    stats: w.stats,
-    ball: [w.ball.x, w.ball.y, w.ball.vx, w.ball.vy],
-    players: w.players.map((p) => [p.x, p.y, p.vx, p.vy, p.stamina]),
-    rng: w.rng.seed,
-  });
-  return { fingerprint, frames: frame, states };
+
+  get done(): boolean {
+    return this.sim.state === 'fulltime' || this.frames >= 40_000;
+  }
+
+  /** One frame (14..18 ms). */
+  step(): void {
+    this.sim.step(14 + (this.frames % 5), [scriptedInput(this.frames)]);
+    for (const e of this.sim.drainEvents()) if (e.type === 'state') this.states.push(e.to);
+    this.frames++;
+  }
+
+  get fingerprint(): string {
+    const w = this.sim.world;
+    return JSON.stringify({
+      score: this.sim.match.data.score,
+      stats: w.stats,
+      ball: [w.ball.x, w.ball.y, w.ball.vx, w.ball.vy],
+      players: w.players.map((p) => [p.x, p.y, p.vx, p.vy, p.stamina]),
+      rng: w.rng.seed,
+    });
+  }
+}
+
+/** Play a whole match headless and fingerprint it. */
+function playMatch(seed: number): { fingerprint: string; frames: number; states: string[] } {
+  const run = new HeadlessRun(seed);
+  while (!run.done) run.step();
+  return { fingerprint: run.fingerprint, frames: run.frames, states: run.states };
 }
 
 describe('MatchSimulation (headless)', () => {
@@ -106,5 +124,22 @@ describe('MatchSimulation (headless)', () => {
 
   it('a different seed gives a different match', () => {
     expect(playMatch(1).fingerprint).not.toBe(playMatch(2).fingerprint);
+  });
+
+  it('two matches in one process do not affect each other (change of ends is per match)', () => {
+    const alone = [playMatch(21), playMatch(22)];
+    // Interleaved: the second match starts late, so it is still in its first
+    // half while the first one has already changed ends
+    const a = new HeadlessRun(21);
+    const b = new HeadlessRun(22);
+    let sawDifferentEnds = false;
+    while (!a.done || !b.done) {
+      if (!a.done) a.step();
+      if (!b.done && a.frames > 1500) b.step();
+      if (a.sim.world.sides.swapped !== b.sim.world.sides.swapped) sawDifferentEnds = true;
+    }
+    expect(sawDifferentEnds).toBe(true);
+    expect(a.fingerprint).toBe(alone[0].fingerprint);
+    expect(b.fingerprint).toBe(alone[1].fingerprint);
   });
 });

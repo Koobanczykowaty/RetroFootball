@@ -9,7 +9,7 @@ import {
 } from '../config/GameplayConfig';
 import {
   GOAL_TOP, GOAL_BOTTOM, PITCH_LEFT, PITCH_RIGHT, PITCH_TOP, PITCH_BOTTOM,
-  attackDir, clamp, distance, normalize, ownGoalX,
+  PitchSides, clamp, distance, normalize,
 } from '../logic/PitchGeometry';
 
 export type { PlayerRole };
@@ -58,7 +58,11 @@ export class Player {
   /** Dive direction for the 'dive' pose: -1 up, 1 down. */
   public diveDir = 0;
 
-  constructor(id: number, teamIndex: number, formation: FormationPosition, x: number, y: number) {
+  constructor(
+    id: number, teamIndex: number, formation: FormationPosition, x: number, y: number,
+    /** Which end each team attacks in this match. */
+    readonly sides: PitchSides,
+  ) {
     this.id = id;
     this.teamIndex = teamIndex;
     this.role = formation.role;
@@ -67,7 +71,7 @@ export class Player {
     this.y = y;
     this.homeX = x;
     this.homeY = y;
-    this.facingX = attackDir(teamIndex);
+    this.facingX = this.sides.attackDir(teamIndex);
   }
 
   /**
@@ -227,7 +231,7 @@ export class Player {
     this.possessionTime = 0;
     this.supportRunTimer = 0;
     this.pose = 'none';
-    this.facingX = attackDir(this.teamIndex);
+    this.facingX = this.sides.attackDir(this.teamIndex);
     this.facingY = 0;
   }
 
@@ -306,7 +310,7 @@ export class Player {
   getGoalkeeperArea(): { minX: number; maxX: number; minY: number; maxY: number } {
     const minY = GOAL_TOP - GOALKEEPER.boxMarginY;
     const maxY = GOAL_BOTTOM + GOALKEEPER.boxMarginY;
-    if (ownGoalX(this.teamIndex) === PITCH_LEFT) {
+    if (this.sides.ownGoalX(this.teamIndex) === PITCH_LEFT) {
       return { minX: PITCH_LEFT + 8, maxX: PITCH_LEFT + GOALKEEPER.boxDepth, minY, maxY };
     }
     return { minX: PITCH_RIGHT - GOALKEEPER.boxDepth, maxX: PITCH_RIGHT - 8, minY, maxY };

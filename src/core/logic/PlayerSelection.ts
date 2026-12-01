@@ -9,7 +9,7 @@
 // Holding a direction while switching picks the player that way instead.
 // ============================================================
 
-import { PITCH_CY, attackDir, distance, normalize, ownGoalX } from './PitchGeometry';
+import { PITCH_CY, PitchSides, distance, normalize } from './PitchGeometry';
 
 export interface SelectablePlayer {
   x: number;
@@ -72,6 +72,8 @@ const BEHIND_FULL_SPEED = 120;
 
 export function pickPlayerForBall<P extends SelectablePlayer>(
   candidates: readonly P[],
+  /** Which end each team attacks in this match. */
+  sides: PitchSides,
   team: number,
   ball: BallState,
   opponentCarrier: SelectablePlayer | null,
@@ -85,7 +87,7 @@ export function pickPlayerForBall<P extends SelectablePlayer>(
   if (opponentCarrier) {
     // Interception point: a bit in front of the carrier, toward our goal
     const c = opponentCarrier;
-    const toGoal = normalize(ownGoalX(team) - c.x, PITCH_CY - c.y);
+    const toGoal = normalize(sides.ownGoalX(team) - c.x, PITCH_CY - c.y);
     const lead = Math.min(70, toGoal.len * 0.35);
     tx = c.x + c.vx * 0.3 + toGoal.x * lead;
     ty = c.y + c.vy * 0.3 + toGoal.y * lead;
@@ -94,7 +96,7 @@ export function pickPlayerForBall<P extends SelectablePlayer>(
     ty = ball.y + ball.vy * 0.35;
   }
 
-  const dir = attackDir(team);
+  const dir = sides.attackDir(team);
   // Chasing from behind is hopeless only against a carrier running at our
   // goal. Against one who stands or dribbles on the spot, a player right
   // behind him can still win the ball, so the penalty shrinks (to 25%).

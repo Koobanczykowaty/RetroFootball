@@ -13,7 +13,6 @@ import { BALL, GOALKEEPER } from './config/GameplayConfig';
 import type { Player } from './entities/Player';
 import { predictAerialContact, timingQuality } from './logic/Aerial';
 import { ballOwner, MatchWorld } from './logic/MatchWorld';
-import { attackDir } from './logic/PitchGeometry';
 import { pickPlayerForBall, pickPlayerInDirection } from './logic/PlayerSelection';
 import type { Telemetry } from './MatchEvents';
 import type { ActionSystem } from './systems/ActionSystem';
@@ -126,7 +125,7 @@ export class HumanControl {
     // Don't let the game stall if the player never releases the keeper's ball
     if (p.role === 'goalkeeper' && p.hasBall && p.possessionTime > GOALKEEPER.humanHoldMax && p.canKick()) {
       this.input.consumeShoot();
-      const receiver = actions.lob(p, attackDir(p.teamIndex), 0);
+      const receiver = actions.lob(p, this.ctx.world.sides.attackDir(p.teamIndex), 0);
       if (receiver) this.setControlled(receiver);
       else this.switchPlayer(false);
       return;
@@ -311,7 +310,7 @@ export class HumanControl {
     const opponentCarrier = carrier && carrier.teamIndex !== this.team ? carrier : null;
     // Never stay on a goalkeeper who no longer has the ball
     const exclude = includeCurrent && current?.role !== 'goalkeeper' ? null : current;
-    return pickPlayerForBall(mates, this.team, ball, opponentCarrier, exclude);
+    return pickPlayerForBall(mates, this.ctx.world.sides, this.team, ball, opponentCarrier, exclude);
   }
 
   /**
