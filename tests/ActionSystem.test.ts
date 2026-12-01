@@ -5,6 +5,7 @@ import type { Player } from '../src/core/entities/Player';
 import { createStats, MatchWorld } from '../src/core/logic/MatchWorld';
 import { ActionSystem } from '../src/core/systems/ActionSystem';
 import { Rng } from '../src/core/Rng';
+import { PitchSides } from '../src/core/logic/PitchGeometry';
 
 /** Minimal stand-ins: ActionSystem only touches these fields/methods. */
 function fakePlayer(id: number, x: number, y: number, role = 'midfielder'): Player {
@@ -41,7 +42,7 @@ function setup(mates: Player[]): { actions: ActionSystem; passer: Player; ball: 
   const team = [passer, ...mates];
   const world: MatchWorld = {
     ball, players: team, teams: [team, []], controlled: [[passer], []], stats: createStats(),
-    rng: new Rng(1), events: [],
+    rng: new Rng(1), events: [], sides: new PitchSides(),
   };
   return { actions: new ActionSystem(world), passer, ball };
 }

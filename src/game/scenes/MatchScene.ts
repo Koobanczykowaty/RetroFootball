@@ -371,8 +371,9 @@ export class MatchScene extends Phaser.Scene {
     // Draw (the guest's animation time is that of the snapshots drawn this frame)
     const dt = this.isGuest ? this.guestDt : this.simulation.lastDt;
     this.syncMarkers();
-    for (const v of this.playerViews) v.update(dt * 1000);
-    this.ballView.update(dt);
+    const alpha = this.simulation.renderAlpha;
+    for (const v of this.playerViews) v.update(dt * 1000, alpha);
+    this.ballView.update(dt, alpha);
     const m = this.simulation.match;
     this.hud.update(m.data, m.getFormattedTime(), !soundManager.enabled);
     this.fx.clear();

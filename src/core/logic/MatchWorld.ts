@@ -7,6 +7,7 @@ import type { Ball } from '../entities/Ball';
 import type { Player } from '../entities/Player';
 import type { MatchEvent } from '../MatchEvents';
 import type { Rng } from '../Rng';
+import type { PitchSides } from './PitchGeometry';
 
 export interface MatchStats {
   shots: [number, number];
@@ -33,6 +34,8 @@ export interface MatchWorld {
   rng: Rng;
   /** Events for the client (sounds, banners...); drained every frame. */
   events: MatchEvent[];
+  /** Which end each team attacks (swapped at half time). */
+  sides: PitchSides;
 }
 
 export function createStats(): MatchStats {

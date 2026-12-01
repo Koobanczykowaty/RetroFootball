@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { pickPlayerForBall, pickPlayerInDirection, SelectablePlayer } from '../src/core/logic/PlayerSelection';
+import { PitchSides } from '../src/core/logic/PitchGeometry';
+
+const sides = new PitchSides();
 import { PITCH_CX, PITCH_CY } from '../src/core/logic/PitchGeometry';
 
 function player(x: number, y: number, role = 'defender', teamIndex = 0): SelectablePlayer {
@@ -13,7 +16,7 @@ describe('pickPlayerForBall', () => {
     carrier.vx = -150; // running at our goal
     const chaser = player(carrier.x + 25, PITCH_CY + 5); // right behind him
     const goalSide = player(carrier.x - 140, PITCH_CY + 20); // between him and our goal
-    const picked = pickPlayerForBall([chaser, goalSide], 0, carrier, carrier);
+    const picked = pickPlayerForBall([chaser, goalSide], sides, 0, carrier, carrier);
     expect(picked).toBe(goalSide);
   });
 
@@ -23,28 +26,28 @@ describe('pickPlayerForBall', () => {
     const carrier = player(PITCH_CX, PITCH_CY, 'forward', 1);
     const chaser = player(carrier.x + 25, PITCH_CY + 15);
     const deepDefender = player(PITCH_CX - 280, PITCH_CY + 10);
-    expect(pickPlayerForBall([chaser, deepDefender], 0, carrier, carrier)).toBe(chaser);
+    expect(pickPlayerForBall([chaser, deepDefender], sides, 0, carrier, carrier)).toBe(chaser);
   });
 
   it('still picks the nearest player when nobody is goal-side', () => {
     const carrier = player(PITCH_CX - 300, PITCH_CY, 'forward', 1);
     const near = player(carrier.x + 30, PITCH_CY);
     const far = player(carrier.x + 250, PITCH_CY);
-    expect(pickPlayerForBall([far, near], 0, carrier, carrier)).toBe(near);
+    expect(pickPlayerForBall([far, near], sides, 0, carrier, carrier)).toBe(near);
   });
 
   it('mirrors correctly for team 1 (defends the right goal)', () => {
     const carrier = player(PITCH_CX + 60, PITCH_CY, 'forward', 0);
     const chaser = player(carrier.x - 25, PITCH_CY, 'defender', 1);
     const goalSide = player(carrier.x + 140, PITCH_CY, 'defender', 1);
-    expect(pickPlayerForBall([chaser, goalSide], 1, carrier, carrier)).toBe(goalSide);
+    expect(pickPlayerForBall([chaser, goalSide], sides, 1, carrier, carrier)).toBe(goalSide);
   });
 
   it('for a loose ball, picks whoever is closest to where the ball is going', () => {
     const ball = { x: PITCH_CX, y: PITCH_CY, vx: 300, vy: 0 };
     const behindBall = player(PITCH_CX - 40, PITCH_CY);
     const aheadOfBall = player(PITCH_CX + 110, PITCH_CY);
-    expect(pickPlayerForBall([behindBall, aheadOfBall], 0, ball, null)).toBe(aheadOfBall);
+    expect(pickPlayerForBall([behindBall, aheadOfBall], sides, 0, ball, null)).toBe(aheadOfBall);
   });
 
   describe('pickPlayerInDirection', () => {
@@ -85,7 +88,7 @@ describe('pickPlayerForBall', () => {
     const gk = player(PITCH_CX, PITCH_CY, 'goalkeeper');
     const a = player(PITCH_CX + 10, PITCH_CY);
     const b = player(PITCH_CX + 200, PITCH_CY);
-    expect(pickPlayerForBall([gk, a, b], 0, ball, null)).toBe(a);
-    expect(pickPlayerForBall([gk, a, b], 0, ball, null, a)).toBe(b);
+    expect(pickPlayerForBall([gk, a, b], sides, 0, ball, null)).toBe(a);
+    expect(pickPlayerForBall([gk, a, b], sides, 0, ball, null, a)).toBe(b);
   });
 });

@@ -8,7 +8,7 @@
 import { predictAerialContact } from '../../core/logic/Aerial';
 import type { Player } from '../../core/entities/Player';
 import type { MatchWorld } from '../../core/logic/MatchWorld';
-import { PITCH_CY, attackDir, distance, normalize, opponentGoalX } from '../../core/logic/PitchGeometry';
+import { PITCH_CY, distance, normalize } from '../../core/logic/PitchGeometry';
 import { EMPTY_RAW, InputSource, RawInput } from '../systems/InputSystem';
 
 export class BotInput implements InputSource {
@@ -43,7 +43,7 @@ export class BotInput implements InputSource {
       r = { ...EMPTY_RAW };
     } else if (this.override === 'holdShoot') {
       const team = this.team;
-      r = { ...EMPTY_RAW, shoot: true, moveX: -attackDir(team) };
+      r = { ...EMPTY_RAW, shoot: true, moveX: -(this.getWorld()?.sides.attackDir(team) ?? 0) };
     } else {
       r = this.decide();
     }
@@ -66,7 +66,7 @@ export class BotInput implements InputSource {
       // must not kick (the game auto-kicks forward after the hold timer).
       if (this.keeperFrames === 0) this.keeperHoldShoot = this.lastShoot;
       this.keeperFrames++;
-      r.moveX = -attackDir(p.teamIndex);
+      r.moveX = -w.sides.attackDir(p.teamIndex);
       r.shoot = this.keeperHoldShoot;
       if (this.keeperFrames === 1 && r.shoot) this.onHeldAtCatch?.();
       return r;
@@ -74,7 +74,7 @@ export class BotInput implements InputSource {
     this.keeperFrames = 0;
 
     if (p.hasBall) {
-      const gx = opponentGoalX(p.teamIndex);
+      const gx = w.sides.opponentGoalX(p.teamIndex);
       const toGoal = normalize(gx - p.x, PITCH_CY - p.y);
       r.moveX = toGoal.x;
       r.moveY = toGoal.y;
@@ -106,10 +106,10 @@ export class BotInput implements InputSource {
       const contact = predictAerialContact(ball, p);
       if (contact && contact.t < 0.2) {
         this.aerialKick = ball.kickId;
-        const nearGoal = distance(p.x, p.y, opponentGoalX(p.teamIndex), PITCH_CY) < 260;
+        const nearGoal = distance(p.x, p.y, w.sides.opponentGoalX(p.teamIndex), PITCH_CY) < 260;
         if (nearGoal) r.shoot = true;
         else r.pass = true;
-        r.moveX = attackDir(p.teamIndex);
+        r.moveX = w.sides.attackDir(p.teamIndex);
         return r;
       }
     }

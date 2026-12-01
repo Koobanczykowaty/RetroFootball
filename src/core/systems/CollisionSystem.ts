@@ -8,7 +8,7 @@ import type { Player } from '../entities/Player';
 import { ballOwner, MatchWorld } from '../logic/MatchWorld';
 import type { SoundCue } from '../MatchEvents';
 import {
-  PITCH_LEFT, PITCH_RIGHT, PITCH_TOP, PITCH_BOTTOM, attackDir, clamp, normalize,
+  PITCH_LEFT, PITCH_RIGHT, PITCH_TOP, PITCH_BOTTOM, clamp, normalize,
 } from '../logic/PitchGeometry';
 
 export interface CollisionEvents {
@@ -223,7 +223,7 @@ export class CollisionSystem {
         this.events.onSave?.(gk, true);
       } else {
         // Parry: push the ball back out and to the side
-        const outX = attackDir(gk.teamIndex);
+        const outX = this.world.sides.attackDir(gk.teamIndex);
         const side = ball.vy !== 0 ? Math.sign(ball.vy) : (this.world.rng.next() < 0.5 ? -1 : 1);
         ball.vx = outX * (90 + this.world.rng.next() * 90);
         ball.vy = side * (80 + this.world.rng.next() * 120);

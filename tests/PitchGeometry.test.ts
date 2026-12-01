@@ -1,18 +1,19 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FORMATION_IDS, FORMATIONS, FormationId, PITCH, TEAM_SIZE } from '../src/core/config/GameplayConfig';
 import {
   GOAL_BOTTOM, GOAL_TOP, PITCH_CX, PITCH_CY, PITCH_LEFT, PITCH_RIGHT,
-  attackDir, distToSegment, kickoffPositions, laneClearance, opponentGoalX, ownGoalX, predictLineCrossing,
-  setSidesSwapped, teamDefendingSide, predictBallCrossing, PITCH_TOP, kickoffTakerIndex,
+  PitchSides, distToSegment, kickoffPositions, laneClearance, predictLineCrossing,
+  predictBallCrossing, PITCH_TOP, kickoffTakerIndex,
 } from '../src/core/logic/PitchGeometry';
 
 describe('PitchGeometry', () => {
+  const first = new PitchSides(); // first half
   it('team 0 attacks right, team 1 attacks left', () => {
-    expect(attackDir(0)).toBe(1);
-    expect(attackDir(1)).toBe(-1);
-    expect(opponentGoalX(0)).toBe(PITCH_RIGHT);
-    expect(ownGoalX(0)).toBe(PITCH_LEFT);
-    expect(opponentGoalX(1)).toBe(PITCH_LEFT);
+    expect(first.attackDir(0)).toBe(1);
+    expect(first.attackDir(1)).toBe(-1);
+    expect(first.opponentGoalX(0)).toBe(PITCH_RIGHT);
+    expect(first.ownGoalX(0)).toBe(PITCH_LEFT);
+    expect(first.opponentGoalX(1)).toBe(PITCH_LEFT);
   });
 
   it('goal mouth is centred on the pitch', () => {
@@ -66,32 +67,29 @@ describe('PitchGeometry', () => {
   });
 
   describe('change of ends at half time', () => {
-    afterEach(() => setSidesSwapped(false));
+    const second = new PitchSides(true);
 
     it('reverses directions and goals in the second half', () => {
-      setSidesSwapped(true);
-      expect(attackDir(0)).toBe(-1);
-      expect(attackDir(1)).toBe(1);
-      expect(opponentGoalX(0)).toBe(PITCH_LEFT);
-      expect(ownGoalX(0)).toBe(PITCH_RIGHT);
-      expect(ownGoalX(1)).toBe(PITCH_LEFT);
+      expect(second.attackDir(0)).toBe(-1);
+      expect(second.attackDir(1)).toBe(1);
+      expect(second.opponentGoalX(0)).toBe(PITCH_LEFT);
+      expect(second.ownGoalX(0)).toBe(PITCH_RIGHT);
+      expect(second.ownGoalX(1)).toBe(PITCH_LEFT);
     });
 
     it('credits a goal to the right team in each half', () => {
       // First half: team 0 defends the left goal
-      expect(teamDefendingSide(0)).toBe(0);
-      expect(teamDefendingSide(1)).toBe(1);
-      setSidesSwapped(true);
+      expect(first.teamDefendingSide(0)).toBe(0);
+      expect(first.teamDefendingSide(1)).toBe(1);
       // Second half: team 1 defends the left goal
-      expect(teamDefendingSide(0)).toBe(1);
-      expect(teamDefendingSide(1)).toBe(0);
+      expect(second.teamDefendingSide(0)).toBe(1);
+      expect(second.teamDefendingSide(1)).toBe(0);
     });
 
     it('lines teams up in their new halves', () => {
-      setSidesSwapped(true);
       for (const id of FORMATION_IDS) {
-        for (const p of kickoffPositions(0, true, FORMATIONS[id])) expect(p.x).toBeGreaterThanOrEqual(PITCH_CX);
-        for (const p of kickoffPositions(1, false, FORMATIONS[id])) expect(p.x).toBeLessThanOrEqual(PITCH_CX);
+        for (const p of kickoffPositions(second, 0, true, FORMATIONS[id])) expect(p.x).toBeGreaterThanOrEqual(PITCH_CX);
+        for (const p of kickoffPositions(second, 1, false, FORMATIONS[id])) expect(p.x).toBeLessThanOrEqual(PITCH_CX);
       }
     });
   });
@@ -129,11 +127,11 @@ describe('PitchGeometry', () => {
       const formation = FORMATIONS[id];
       const taker = kickoffTakerIndex(formation);
       for (const team of [0, 1]) {
-        const kicking = kickoffPositions(team, true, formation);
-        const defending = kickoffPositions(team, false, formation);
+        const kicking = kickoffPositions(first, team, true, formation);
+        const defending = kickoffPositions(first, team, false, formation);
         expect(kicking).toHaveLength(TEAM_SIZE);
         for (const p of [...kicking, ...defending]) {
-          expect((p.x - PITCH_CX) * attackDir(team)).toBeLessThanOrEqual(0);
+          expect((p.x - PITCH_CX) * first.attackDir(team)).toBeLessThanOrEqual(0);
         }
         // Exactly one player on the centre spot
         const atCentre = kicking.filter((p) => Math.hypot(p.x - PITCH_CX, p.y - PITCH_CY) < 20);
