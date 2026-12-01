@@ -20,7 +20,8 @@ import { recordResult } from '../../core/logic/Tournament';
 import type { MatchState } from '../../core/systems/MatchSystem';
 import { EMPTY_RAW, InputSource, RawInput } from '../../core/systems/InputTypes';
 import { applySnapshot, Snapshot, takeSnapshot } from '../../core/net/Snapshot';
-import { lan, LanRole, NetMatchSetup } from '../net/LanSession';
+import { matchOptionsFrom, NetMatchSetup } from '../../core/net/Lobby';
+import { net as netSession, NetRole } from '../net/NetSession';
 import { AssetGenerator } from '../assets/AssetGenerator';
 import { BotInput } from '../debug/BotInput';
 import { SimReport, recordSimMatch } from '../debug/SimReport';
@@ -68,7 +69,7 @@ export interface MatchSceneData {
   /** A tournament match (see TournamentScene); the result is saved at full time. */
   tournament?: TournamentMatch;
   /** A LAN match (see LanLobbyScene): host runs it, guest draws the host's snapshots. */
-  net?: { role: LanRole; setup: NetMatchSetup };
+  net?: { role: NetRole; setup: NetMatchSetup };
   /** LAN test: a bot plays the local human. */
   lanBot?: boolean;
 }
@@ -126,7 +127,7 @@ export class MatchScene extends Phaser.Scene {
   /** Controller Menu/View presses (pause, mute) — any controller. */
   private readonly padEdges = new PadEdges();
   /** LAN: our role, the latest input from the guest (host), snapshots to draw (guest). */
-  private net: { role: LanRole; setup: NetMatchSetup } | null = null;
+  private net: { role: NetRole; setup: NetMatchSetup } | null = null;
   private remoteRaw: RawInput = { ...EMPTY_RAW };
   private pendingSnaps: Snapshot[] = [];
   private netOff: Array<() => void> = [];
@@ -166,13 +167,17 @@ export class MatchScene extends Phaser.Scene {
     this.netEnded = false;
   }
 
-  /** LAN: index of the human on this machine (host P1, guest P2); null = all local. */
+  /** Network game: index of the human on this machine (host P1, guest P2); null = all local. */
   private get localIndex(): number | null {
     return this.net ? (this.net.role === 'host' ? 0 : 1) : null;
   }
 
+  /**
+   * This machine doesn't run the match, only sends its input and draws the
+   * snapshots: the LAN guest, and both players online (the server runs it).
+   */
   private get isGuest(): boolean {
-    return this.net?.role === 'guest';
+    return !!this.net && (this.net.role === 'guest' || netSession().kind === 'online');
   }
 
   private get world() {
@@ -221,17 +226,9 @@ export class MatchScene extends Phaser.Scene {
     if (this.sceneData.sim) this.sim = new SimReport(this.sceneData.simIndex ?? 0);
 
     // The match itself (core)
-    // (LAN: both sides build it from the host's setup; the guest never steps it)
-    this.simulation = new MatchSimulation(net ? {
-      seed: net.seed,
-      minutes: net.minutes,
-      mustHaveWinner: false,
-      formations: [...net.formations],
-      profiles: [profileFor(0), profileFor(1)],
-      humans: [...net.humans],
-      speedScale: GAME_SPEED_SCALE[net.speed],
-      telemetry: this.isGuest ? null : this.sim,
-    } : {
+    // (network: everyone builds it from the same setup, like the online server;
+    // a guest never steps it)
+    this.simulation = new MatchSimulation(net ? matchOptionsFrom(net, this.isGuest ? null : this.sim) : {
       seed: this.sceneData.seed ?? randomSeed(),
       minutes: this.sceneData.sim ? (this.sceneData.simMinutes ?? 1) : settings.matchMinutes,
       mustHaveWinner: this.sceneData.tournament?.cup ?? !!this.sceneData.simCup,
@@ -313,7 +310,7 @@ export class MatchScene extends Phaser.Scene {
         label: this.mode === '2p' && !this.net ? t().playerFormation(i + 1) : t().formation,
         value: this.simulation.formations[h.team],
         onChange: (id: FormationId) => {
-          if (this.isGuest) lan.send({ t: 'formation', id });
+          if (this.isGuest) netSession().sendControl({ t: 'formation', id });
           else this.simulation.changeFormation(h.team, id);
           // Also used for the next matches
           if (i === 0) settings.formation = id;
@@ -355,12 +352,12 @@ export class MatchScene extends Phaser.Scene {
 
     if (this.isGuest) {
       // LAN guest: send what we hold, draw what the host sent
-      if (!this.netEnded) lan.sendInput(this.devices[1]?.read() ?? EMPTY_RAW);
+      if (!this.netEnded) netSession().sendInput(this.devices[this.localIndex!]?.read() ?? EMPTY_RAW);
       this.applySnapshots();
     } else {
       this.simulation.step(Math.min(delta, 50), this.readInputs());
       const events = this.processEvents();
-      if (this.net && !this.netEnded) lan.sendSnapshot(takeSnapshot(this.simulation, events));
+      if (this.net && !this.netEnded) netSession().sendSnapshot(takeSnapshot(this.simulation, events));
     }
 
     // Power shot feedback
@@ -391,15 +388,15 @@ export class MatchScene extends Phaser.Scene {
 
   private listenToPeer(): void {
     this.netOff.push(
-      lan.onInput.on((raw) => { this.remoteRaw = raw; }),
-      lan.onSnapshot.on((s) => this.pendingSnaps.push(s)),
-      lan.onControl.on((c) => {
+      netSession().onInput.on((raw) => { this.remoteRaw = raw; }),
+      netSession().onSnapshot.on((s) => this.pendingSnaps.push(s)),
+      netSession().onControl.on((c) => {
         if (this.isGuest) return;
         if (c.t === 'pause') this.pause();
         else if (c.t === 'resume') this.resume();
         else if (c.t === 'formation') this.simulation.changeFormation(this.simulation.humans[1].team, c.id);
       }),
-      lan.onStatus.on((s) => {
+      netSession().onStatus.on((s) => {
         if (s === 'closed') this.onPeerLost();
       }),
     );
@@ -444,11 +441,12 @@ export class MatchScene extends Phaser.Scene {
     this.time.delayedCall(3000, () => this.leaveToMenu());
   }
 
-  /** MAIN MENU (pause menu / full time): LAN games are left for good. */
+  /** MAIN MENU (pause menu / full time): network games are left for good. */
   private leaveToMenu(): void {
     if (this.net) {
-      lan.leave();
-      this.scene.start('LanScene');
+      const session = netSession();
+      session.leave();
+      this.scene.start(session.menuScene);
     } else {
       this.scene.start('MenuScene');
     }
@@ -641,7 +639,7 @@ export class MatchScene extends Phaser.Scene {
     if (this.net) {
       // LAN: back to the lobby (the host sends the lobby again), or leave
       const toLobby = () => {
-        if (!this.isGuest) lan.backToLobby();
+        if (this.net?.role === 'host') netSession().backToLobby();
         this.scene.start('LanLobbyScene');
       };
       this.overlay.showFulltime(info, toLobby, () => this.leaveToMenu(), t().lanLobby);
@@ -714,7 +712,7 @@ export class MatchScene extends Phaser.Scene {
 
   /** LAN guest: pausing and resuming are requests to the host. */
   private requestPause(paused: boolean): void {
-    if (!this.netEnded) lan.send({ t: paused ? 'pause' : 'resume' });
+    if (!this.netEnded) netSession().sendControl({ t: paused ? 'pause' : 'resume' });
   }
 
   /** @param openedBy key event that triggered the pause (the menu ignores it). */

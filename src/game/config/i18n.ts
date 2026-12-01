@@ -163,6 +163,16 @@ export interface Strings {
   connectionLost: string;
   lanMatchEnded: string;
   lanFirewall: string;
+  // Online
+  online: string;
+  onlineCreate: string;
+  onlineJoin: string;
+  onlineServer: (address: string) => string;
+  onlineEnterCode: string;
+  onlineEnterServer: string;
+  onlineRoomCode: (code: string) => string;
+  onlineVersion: (serverVersion: string) => string;
+  onlineProblem: (reason: string) => string;
   // Game settings
   gameSpeed: string;
   gameSpeedName: (v: GameSpeed) => string;
@@ -316,6 +326,16 @@ const EN: Strings = {
   connectionLost: 'CONNECTION LOST',
   lanMatchEnded: 'BACK TO THE MENU...',
   lanFirewall: 'WINDOWS MAY ASK TO ALLOW NETWORK ACCESS: ALLOW IT',
+  online: 'ONLINE',
+  onlineCreate: 'CREATE A ROOM',
+  onlineJoin: 'JOIN WITH A CODE',
+  onlineServer: (a) => `SERVER: ${a}`,
+  onlineEnterCode: 'TYPE THE ROOM CODE, ENTER TO JOIN, ESC TO CANCEL',
+  onlineEnterServer: 'TYPE THE SERVER ADDRESS, ENTER TO SAVE, ESC TO CANCEL',
+  onlineRoomCode: (c) => `ROOM CODE: ${c}`,
+  onlineVersion: (v) => `DIFFERENT GAME VERSION (SERVER: ${v})`,
+  onlineProblem: (r) => (r === 'noRoom' ? 'NO ROOM WITH THIS CODE' : r === 'roomFull' ? 'THIS ROOM IS FULL'
+    : r === 'full' ? 'THE SERVER IS FULL' : r === 'left' ? 'THE OTHER PLAYER LEFT' : 'NO CONNECTION TO THE SERVER'),
   gameSpeed: 'GAME SPEED',
   gameSpeedName: (v) => (v === 'slow' ? 'SLOW' : v === 'fast' ? 'FAST' : 'NORMAL'),
   passAssist: 'PASSES',
@@ -470,6 +490,16 @@ const PL: Strings = {
   connectionLost: 'POŁĄCZENIE PRZERWANE',
   lanMatchEnded: 'POWRÓT DO MENU...',
   lanFirewall: 'WINDOWS MOŻE ZAPYTAĆ O DOSTĘP DO SIECI: ZEZWÓL',
+  online: 'ONLINE',
+  onlineCreate: 'ZAŁÓŻ POKÓJ',
+  onlineJoin: 'DOŁĄCZ KODEM',
+  onlineServer: (a) => `SERWER: ${a}`,
+  onlineEnterCode: 'WPISZ KOD POKOJU, ENTER = DOŁĄCZ, ESC = ANULUJ',
+  onlineEnterServer: 'WPISZ ADRES SERWERA, ENTER = ZAPISZ, ESC = ANULUJ',
+  onlineRoomCode: (c) => `KOD POKOJU: ${c}`,
+  onlineVersion: (v) => `INNA WERSJA GRY (SERWER: ${v})`,
+  onlineProblem: (r) => (r === 'noRoom' ? 'NIE MA POKOJU Z TYM KODEM' : r === 'roomFull' ? 'TEN POKÓJ JEST PEŁNY'
+    : r === 'full' ? 'SERWER JEST PEŁNY' : r === 'left' ? 'DRUGI GRACZ WYSZEDŁ' : 'BRAK POŁĄCZENIA Z SERWEREM'),
   gameSpeed: 'PRĘDKOŚĆ GRY',
   gameSpeedName: (v) => (v === 'slow' ? 'WOLNA' : v === 'fast' ? 'SZYBKA' : 'NORMALNA'),
   passAssist: 'PODANIA',

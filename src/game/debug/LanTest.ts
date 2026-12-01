@@ -8,7 +8,9 @@
 
 import type Phaser from 'phaser';
 import { settings } from '../config/Settings';
-import { lan, matchSetupFrom } from '../net/LanSession';
+import { matchSetupFrom } from '../../core/net/Lobby';
+import { lan } from '../net/LanSession';
+import { setNet } from '../net/NetSession';
 import type { MatchSceneData } from '../scenes/MatchScene';
 
 export function runLanTest(game: Phaser.Game, role: 'host' | 'guest', ip: string, minutes: number): void {
@@ -17,6 +19,7 @@ export function runLanTest(game: Phaser.Game, role: 'host' | 'guest', ip: string
     current?.scene.start('MatchScene', { ...data, sim: true, simMatches: 1, simIndex: 0, lanBot: true });
   };
 
+  setNet(lan);
   if (role === 'host') {
     lan.host({
       mode: 'versus', minutes, difficulty: 'normal', stadium: 'random',
@@ -25,7 +28,9 @@ export function runLanTest(game: Phaser.Game, role: 'host' | 'guest', ip: string
     const off = lan.onLobby.on((lobby) => {
       if (!lobby.guestReady) return;
       off();
-      const setup = matchSetupFrom(lobby, lan.guestPick, { passAssist: 'auto', lobAssist: 'manual' }, settings.gameSpeed);
+      const setup = matchSetupFrom(
+        lobby, lan.guestPick, { passAssist: 'auto', lobAssist: 'manual' }, settings.gameSpeed, Math.random,
+      );
       lan.startMatch(setup);
       startMatch({ net: { role: 'host', setup } });
     });

@@ -11,6 +11,7 @@ import { ASSIST_MODES, AssistMode, settings } from '../config/Settings';
 import { initSimGlobal } from '../debug/SimReport';
 import { runUiFlowTest } from '../debug/UiFlowTest';
 import { runLanTest } from '../debug/LanTest';
+import { runOnlineTest } from '../debug/OnlineTest';
 import type { MatchSceneData } from './MatchScene';
 
 export class BootScene extends Phaser.Scene {
@@ -39,6 +40,14 @@ export class BootScene extends Phaser.Scene {
     if (lanTest === 'host' || lanTest === 'guest') {
       initSimGlobal(1);
       runLanTest(this.game, lanTest, params.get('ip') ?? '127.0.0.1', Number.parseFloat(params.get('minutes') ?? '') || 0.5);
+      return;
+    }
+    // Automated online match through a local server, see debug/OnlineTest
+    const onlineTest = params.get('onlinetest');
+    if (onlineTest === 'create' || onlineTest === 'join') {
+      initSimGlobal(1);
+      runOnlineTest(this.game, onlineTest, params.get('server') ?? 'localhost', params.get('code') ?? '',
+        Number.parseFloat(params.get('minutes') ?? '') || 0.5);
       return;
     }
     const sim = params.get('sim');

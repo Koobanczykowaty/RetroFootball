@@ -1,9 +1,10 @@
 // ============================================================
-// LanLobbyScene — The LAN lobby. The host (P1) sets the match: mode
-// (versus / co-op), length, CPU difficulty (co-op), stadium, his team
-// and formation, and the CPU team in co-op. The guest (P2) picks his
-// team and formation in versus and says READY. The host starts the
-// match once the guest is ready.
+// LanLobbyScene — The lobby of a network game, LAN or online (the
+// active NetSession). The host (P1: LAN host or room creator) sets
+// the match: mode (versus / co-op), length, CPU difficulty (co-op),
+// stadium, his team and formation, and the CPU team in co-op. The
+// guest (P2) picks his team and formation in versus and says READY.
+// The host starts the match once the guest is ready.
 // ============================================================
 
 import Phaser from 'phaser';
@@ -13,7 +14,8 @@ import {
 import { TWO_PLAYER_MODES, saveSettings, settings } from '../config/Settings';
 import { t } from '../config/i18n';
 import { cycleTeam } from '../config/Teams';
-import { lan, LanMode, LobbyState, matchSetupFrom, StadiumChoice } from '../net/LanSession';
+import type { LobbyState, NetMode, StadiumChoice } from '../../core/net/Lobby';
+import { net } from '../net/NetSession';
 import { soundManager } from '../systems/SoundManager';
 import { Button, Focusable } from '../ui/Button';
 import { MenuNavigator } from '../ui/MenuNavigator';
@@ -33,8 +35,12 @@ export class LanLobbyScene extends Phaser.Scene {
   private rightCard!: TeamCard;
   private start: Button | null = null;
   private ready: Button | null = null;
-  private mode: LanMode = 'versus';
+  private mode: NetMode = 'versus';
   private focusIndex: number | null = null;
+
+  private get session() {
+    return net();
+  }
 
   constructor() {
     super({ key: 'LanLobbyScene' });
@@ -46,29 +52,29 @@ export class LanLobbyScene extends Phaser.Scene {
 
   create(): void {
     soundManager.playMusic('menu');
-    const lobby = lan.lobby;
+    const lobby = this.session.lobby;
     // The connection is gone (e.g. the other player left after the match)
-    if (lan.status === 'closed' || lan.status === 'idle' || (!lobby && lan.role === 'host')) {
-      this.scene.start('LanScene');
+    if (this.session.status === 'closed' || this.session.status === 'idle' || (!lobby && this.session.role === 'host')) {
+      this.scene.start(this.session.menuScene);
       return;
     }
     const bg = this.add.graphics();
     bg.fillStyle(UI.background, 1);
     bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    this.add.text(GAME_WIDTH / 2, 36, `${t().lan}  •  ${t().lanLobby}`, titleStyle(20)).setOrigin(0.5);
+    this.add.text(GAME_WIDTH / 2, 36, `${this.session.title()}  •  ${t().lanLobby}`, titleStyle(20)).setOrigin(0.5);
     this.status = this.add.text(GAME_WIDTH / 2, 62, '', textStyle(11, UI.textHighlight, true)).setOrigin(0.5);
 
-    if (lan.role === 'host') this.createHost(lobby!);
+    if (this.session.role === 'host') this.createHost(lobby!);
     else this.createGuest();
 
     this.off.push(
-      lan.onLobby.on((l) => this.onLobby(l)),
-      lan.onStatus.on((s) => {
-        if (s === 'closed') this.scene.start('LanScene');
+      this.session.onLobby.on((l) => this.onLobby(l)),
+      this.session.onStatus.on((s) => {
+        if (s === 'closed') this.scene.start(this.session.menuScene);
         else this.refreshStatus();
       }),
-      lan.onStart.on((setup) => {
-        const data: MatchSceneData = { net: { role: lan.role, setup } };
+      this.session.onStart.on((setup) => {
+        const data: MatchSceneData = { net: { role: this.session.role, setup } };
         this.scene.start('MatchScene', data);
       }),
     );
@@ -87,18 +93,18 @@ export class LanLobbyScene extends Phaser.Scene {
     const coop = lobby.mode === 'coop';
     this.leftCard = new TeamCard(
       this, cx - 150, lobby.teams[0], coop ? t().coopTeam : t().player1, 0xffcc00,
-      () => lan.lobby!.teams[1],
+      () => this.session.lobby!.teams[1],
       (id) => {
         settings.teamP1 = id;
         saveSettings();
-        lan.updateLobby({ teams: [id, lan.lobby!.teams[1]] });
+        this.session.updateLobby({ teams: [id, this.session.lobby!.teams[1]] });
       },
     );
     // Versus: the guest's team (his choice); co-op: the CPU team (ours to pick)
     this.rightCard = new TeamCard(
       this, cx + 150, lobby.teams[1], coop ? t().opponent : t().player2, coop ? 0x9aa8bb : 0x6dff7a,
-      () => lan.lobby!.teams[0],
-      (id) => lan.updateLobby({ teams: [lan.lobby!.teams[0], id] }),
+      () => this.session.lobby!.teams[0],
+      (id) => this.session.updateLobby({ teams: [this.session.lobby!.teams[0], id] }),
       coop,
     );
     this.add.text(cx, CARD_Y, 'VS', titleStyle(28)).setOrigin(0.5);
@@ -107,28 +113,28 @@ export class LanLobbyScene extends Phaser.Scene {
     let row = 0;
     const items: Focusable[] = [this.leftCard];
     if (coop) items.push(this.rightCard);
-    items.push(new OptionSelector<LanMode>(
+    items.push(new OptionSelector<NetMode>(
       this, cx, rowY[row++], t().twoPlayerMode, [...TWO_PLAYER_MODES], TWO_PLAYER_MODES.indexOf(lobby.mode),
       (v) => t().twoPlayerModeValue(v),
       (v) => {
-        lan.updateLobby({ mode: v, guestReady: false });
+        this.session.updateLobby({ mode: v, guestReady: false });
         this.scene.restart({ focus: coop ? 2 : 1 });
       },
     ));
     items.push(new OptionSelector<number>(
       this, cx, rowY[row++], t().matchLength, MATCH.durationOptions,
       Math.max(0, MATCH.durationOptions.indexOf(lobby.minutes)), (v) => `${v} MIN`,
-      (v) => lan.updateLobby({ minutes: v }),
+      (v) => this.session.updateLobby({ minutes: v }),
     ));
     if (coop) {
       items.push(new OptionSelector<Difficulty>(
         this, cx, rowY[row++], t().difficulty, DIFFICULTIES, Math.max(0, DIFFICULTIES.indexOf(lobby.difficulty)),
-        (v) => t().difficultyName(v), (v) => lan.updateLobby({ difficulty: v }),
+        (v) => t().difficultyName(v), (v) => this.session.updateLobby({ difficulty: v }),
       ));
     }
     items.push(new OptionSelector<StadiumChoice>(
       this, cx, rowY[row++], t().stadium, STADIUM_CHOICES, Math.max(0, STADIUM_CHOICES.indexOf(lobby.stadium)),
-      (v) => t().stadiumChoice(v), (v) => lan.updateLobby({ stadium: v }),
+      (v) => t().stadiumChoice(v), (v) => this.session.updateLobby({ stadium: v }),
     ));
     if (row < 4) {
       items.push(new OptionSelector<FormationId>(
@@ -137,7 +143,7 @@ export class LanLobbyScene extends Phaser.Scene {
         (v) => {
           settings.formation = v;
           saveSettings();
-          lan.updateLobby({ formations: [v, lan.lobby!.formations[1]] });
+          this.session.updateLobby({ formations: [v, this.session.lobby!.formations[1]] });
         },
       ));
     }
@@ -150,23 +156,20 @@ export class LanLobbyScene extends Phaser.Scene {
   }
 
   private startMatch(): void {
-    const lobby = lan.lobby;
-    if (!lobby?.guestReady) return;
-    lan.startMatch(matchSetupFrom(
-      lobby, lan.guestPick, { passAssist: settings.passAssist, lobAssist: settings.lobAssist }, settings.gameSpeed,
-    ));
+    if (!this.session.lobby?.guestReady) return;
+    this.session.start({ passAssist: settings.passAssist, lobAssist: settings.lobAssist }, settings.gameSpeed);
   }
 
   // ------------------------------------------------------------ guest
 
   private createGuest(): void {
     const cx = GAME_WIDTH / 2;
-    const lobby = lan.lobby;
+    const lobby = this.session.lobby;
     this.mode = lobby?.mode ?? 'versus';
     const coop = this.mode === 'coop';
     const hostTeam = lobby?.teams[0] ?? settings.teamP1;
     // Versus: our own team, never the host's
-    let ownTeam = lan.guestPick.team ?? settings.teamP2;
+    let ownTeam = this.session.guestPick.team ?? settings.teamP2;
     if (ownTeam === hostTeam) ownTeam = cycleTeam(ownTeam, 1, hostTeam);
     this.leftCard = new TeamCard(
       this, cx - 150, hostTeam, coop ? t().coopTeam : t().player1, 0xffcc00, () => '', () => {}, false,
@@ -174,11 +177,11 @@ export class LanLobbyScene extends Phaser.Scene {
     this.rightCard = new TeamCard(
       this, cx + 150, coop ? (lobby?.teams[1] ?? ownTeam) : ownTeam, coop ? t().opponent : t().player2,
       coop ? 0x9aa8bb : 0x6dff7a,
-      () => lan.lobby?.teams[0] ?? '',
+      () => this.session.lobby?.teams[0] ?? '',
       (id) => {
         settings.teamP2 = id;
         saveSettings();
-        lan.pick({ team: id });
+        this.session.pick({ team: id });
       },
       !coop,
     );
@@ -193,11 +196,11 @@ export class LanLobbyScene extends Phaser.Scene {
         (v) => {
           settings.formationP2 = v;
           saveSettings();
-          lan.pick({ formation: v });
+          this.session.pick({ formation: v });
         },
       ));
     }
-    this.ready = new Button(this, cx, 436, '', () => lan.pick({ ready: !lan.guestPick.ready }), {
+    this.ready = new Button(this, cx, 436, '', () => this.session.pick({ ready: !this.session.guestPick.ready }), {
       width: 240, height: 40, fontSize: 20, color: 0x2a8a4a, focusColor: 0x3fb066,
     });
     const back = new Button(this, cx, 484, t().back, () => this.leave(), { width: 140, height: 30, fontSize: 16 });
@@ -205,7 +208,7 @@ export class LanLobbyScene extends Phaser.Scene {
     new MenuNavigator(this, items, () => this.leave()).activate(items.indexOf(this.ready));
 
     // Our choices (and aim assists) go to the host; not ready yet
-    lan.pick({
+    this.session.pick({
       team: coop ? undefined : ownTeam,
       formation: settings.formationP2,
       ready: false,
@@ -220,10 +223,10 @@ export class LanLobbyScene extends Phaser.Scene {
     // The host switched versus / co-op: the screen is different (the host
     // restarts his own screen when he changes it)
     if (l.mode !== this.mode) {
-      if (lan.role === 'guest') this.scene.restart();
+      if (this.session.role === 'guest') this.scene.restart();
       return;
     }
-    if (lan.role === 'guest') {
+    if (this.session.role === 'guest') {
       this.leftCard.setTeam(l.teams[0]);
       if (l.mode === 'coop') this.rightCard.setTeam(l.teams[1]);
     } else if (l.mode === 'versus') {
@@ -233,14 +236,14 @@ export class LanLobbyScene extends Phaser.Scene {
   }
 
   private refreshStatus(): void {
-    const l = lan.lobby;
-    if (lan.role === 'host') {
-      const addr = lan.addresses.length ? t().lanYourAddress(lan.addresses.join(', ')) : '';
+    const l = this.session.lobby;
+    if (this.session.role === 'host') {
+      const addr = this.session.joinInfo();
       const guest = !l?.guestConnected ? t().lanWaiting : l.guestReady ? t().lanGuestReady : t().lanGuestJoined;
       this.status.setText(`${guest}${addr ? `   •   ${addr}` : ''}`);
       this.start?.setEnabled(!!l?.guestReady);
     } else {
-      this.status.setText(lan.guestPick.ready ? t().lanWaitingHost : t().lanPressReady);
+      this.status.setText(this.session.guestPick.ready ? t().lanWaitingHost : t().lanPressReady);
       if (l && this.info) {
         const parts = [
           t().twoPlayerModeValue(l.mode), `${l.minutes} MIN`, `${t().stadium}: ${t().stadiumChoice(l.stadium)}`,
@@ -248,12 +251,12 @@ export class LanLobbyScene extends Phaser.Scene {
         if (l.mode === 'coop') parts.push(t().hudCpu(l.difficulty));
         this.info.setText(`${t().lanHostSettings}:  ${parts.join('  •  ')}`);
       }
-      this.ready?.setText(lan.guestPick.ready ? t().lanNotReady : t().lanReady);
+      this.ready?.setText(this.session.guestPick.ready ? t().lanNotReady : t().lanReady);
     }
   }
 
   private leave(): void {
-    lan.leave();
-    this.scene.start('LanScene');
+    this.session.leave();
+    this.scene.start(this.session.menuScene);
   }
 }

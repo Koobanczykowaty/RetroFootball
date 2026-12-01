@@ -8,6 +8,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../core/config/GameplayConfig';
 import { settings } from '../config/Settings';
 import { t } from '../config/i18n';
 import { lan, LobbyState } from '../net/LanSession';
+import { setNet } from '../net/NetSession';
 import type { LanHost } from '../platform/Desktop';
 import { soundManager } from '../systems/SoundManager';
 import { Button } from '../ui/Button';
@@ -31,6 +32,7 @@ export class LanScene extends Phaser.Scene {
   }
 
   create(): void {
+    setNet(lan);
     soundManager.playMusic('menu');
     const bg = this.add.graphics();
     bg.fillStyle(UI.background, 1);

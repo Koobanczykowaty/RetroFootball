@@ -55,6 +55,8 @@ export interface GameSettings {
   passAssist: AssistMode;
   /** Human lobs: 'manual' lands where the charge says, 'auto' aims at a teammate like the AI's lob. */
   lobAssist: AssistMode;
+  /** Online server: a host name or address (port 47780), or a full ws:// / wss:// URL. */
+  onlineServer: string;
   /** UI language. */
   language: Language;
 }
@@ -76,6 +78,7 @@ const DEFAULTS: GameSettings = {
   gameSpeed: 'normal',
   passAssist: 'auto',
   lobAssist: 'manual',
+  onlineServer: 'localhost',
   language: 'en',
 };
 
@@ -120,6 +123,9 @@ function load(): GameSettings {
     if (parsed.gameSpeed && GAME_SPEEDS.includes(parsed.gameSpeed)) s.gameSpeed = parsed.gameSpeed;
     if (parsed.passAssist && ASSIST_MODES.includes(parsed.passAssist)) s.passAssist = parsed.passAssist;
     if (parsed.lobAssist && ASSIST_MODES.includes(parsed.lobAssist)) s.lobAssist = parsed.lobAssist;
+    if (typeof parsed.onlineServer === 'string' && /^[\w.:/[\]-]{1,100}$/.test(parsed.onlineServer)) {
+      s.onlineServer = parsed.onlineServer;
+    }
     if (parsed.language && LANGUAGES.includes(parsed.language)) s.language = parsed.language;
   } catch {
     // Storage unavailable or corrupt — use defaults.

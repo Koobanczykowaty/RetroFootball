@@ -14,16 +14,21 @@
     "desktop": "tsc && vite build --mode desktop && electron .",
     "build:desktop": "tsc && vite build --mode desktop && node scripts/desktop-icon.mjs && electron-builder --win",
     "test:desktop": "node scripts/desktop-test.mjs",
-    "test:lan": "node scripts/lan-test.mjs"
+    "test:lan": "node scripts/lan-test.mjs",
+    "build:server": "vite build --config src/server/vite.config.ts",
+    "server": "npm run build:server && node dist-server/main.js",
+    "test:online": "vite build --mode desktop && npm run build:server && node scripts/online-test.mjs"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.2",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "phaser": "^3.90.0",
     "typescript": "^5.4.5",
     "vite": "^8.3.8",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "ws": "^8.23.1"
   },
   "main": "desktop/main.cjs",
   "build": {

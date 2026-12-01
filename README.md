@@ -50,6 +50,8 @@ Zawartość `dist/` to gotowa statyczna strona (index.html + jeden plik JS).
 | `npm run build:desktop` | Aplikacja desktop na Windows: instalator i wersja przenośna w `release-desktop/` |
 | `npm run test:desktop [-- --packaged]` | Rozgrywa mecz testowy w aplikacji desktop (`--packaged`: w zbudowanym `.exe`) |
 | `npm run test:lan` | Test LAN: wykrywanie gier i mecz między dwiema instancjami aplikacji na tym komputerze |
+| `npm run server` | Serwer gry online na tym komputerze (port 47780) |
+| `npm run test:online` | Test online: lokalny serwer i mecz między dwiema instancjami aplikacji przez ten serwer |
 
 ## Udostępnianie gry testerom
 
@@ -80,6 +82,15 @@ Tylko w aplikacji desktop: **GRA W SIECI** w menu głównym. Dwóch graczy na dw
 - Mecz liczy komputer gospodarza; gość wysyła tylko swoje sterowanie. Pauzować może każdy (pauza jest wspólna). W menu pauzy nie ma restartu meczu.
 - Rozłączenie albo wyjście jednego z graczy kończy mecz. Po końcowym gwizdku przycisk **POCZEKALNIA** wraca do poczekalni na kolejny mecz.
 - Przy pierwszym założeniu gry Windows może zapytać o dostęp do sieci: trzeba zezwolić (porty 47770 TCP i 47771 UDP). Wersja przenośna zawsze rozpakowuje się do tego samego folderu (`%TEMP%\RetroFootball`), więc zgoda zostaje zapamiętana także po aktualizacji gry. Obie strony muszą mieć tę samą wersję gry.
+
+#### Gra online (wersja testowa, serwer lokalny)
+
+**ONLINE** w menu głównym, w przeglądarce i w aplikacji desktop. Na razie serwer działa na własnym komputerze (hosting w chmurze będzie później):
+- Uruchom serwer: `npm run server` (port **47780**; zostaw okno otwarte).
+- W grze: **ONLINE → SERWER** to adres serwera: `localhost` na tym samym komputerze, adres IP komputera z serwerem w sieci domowej (np. `192.168.1.109`). Adres jest zapamiętywany.
+- Jeden gracz wybiera **ZAŁÓŻ POKÓJ** i dostaje 4-znakowy **kod pokoju** (widać go w poczekalni), drugi wybiera **DOŁĄCZ KODEM** i go wpisuje. Poczekalnia działa jak w LAN (tryb RYWALE / RAZEM, ustawienia zakładającego, GOTOWY).
+- Mecz liczy serwer, obaj gracze wysyłają tylko sterowanie, więc żaden nie ma przewagi opóźnienia. Pauza jest wspólna; wyjście jednego gracza kończy mecz.
+- Na innym komputerze Windows może zapytać o dostęp do sieci dla Node.js (serwer): trzeba zezwolić. Strona z GitHub Pages (HTTPS) połączy się tylko z serwerem na `localhost`; do gry przez sieć domową uruchom grę przez `npm run dev -- --host` (drugi komputer otwiera `http://<IP komputera>:3000`) albo użyj aplikacji desktop.
 
 
 ### GitHub Pages (link w przeglądarce)

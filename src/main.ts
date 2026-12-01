@@ -16,6 +16,7 @@ import { TournamentSetupScene } from './game/scenes/TournamentSetupScene';
 import { TournamentScene } from './game/scenes/TournamentScene';
 import { LanScene } from './game/scenes/LanScene';
 import { LanLobbyScene } from './game/scenes/LanLobbyScene';
+import { OnlineScene } from './game/scenes/OnlineScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.CANVAS,
@@ -35,12 +36,12 @@ const config: Phaser.Types.Core.GameConfig = {
   },
   scene: [
     BootScene, MenuScene, TeamSelectScene, MatchScene, ControlsScene, SettingsScene, KitEditorScene,
-    TournamentSetupScene, TournamentScene, LanScene, LanLobbyScene,
+    TournamentSetupScene, TournamentScene, LanScene, LanLobbyScene, OnlineScene,
   ],
   // The ?sim test mode runs in headless browsers where requestAnimationFrame may not tick
   fps: {
     target: 60,
-    forceSetTimeOut: ['sim', 'uitest', 'lantest'].some((p) => new URLSearchParams(window.location.search).has(p)),
+    forceSetTimeOut: ['sim', 'uitest', 'lantest', 'onlinetest'].some((p) => new URLSearchParams(window.location.search).has(p)),
   },
   input: {
     keyboard: true,

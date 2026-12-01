@@ -94,12 +94,17 @@ export class MenuScene extends Phaser.Scene {
     ];
     // LAN play needs the desktop app (a browser can't host or discover games)
     if (desktopApp()) entries.splice(2, 0, [s.lan, () => this.scene.start('LanScene')]);
+    // Online play works in the browser and the desktop app (after LAN)
+    entries.splice(desktopApp() ? 3 : 2, 0, [s.online, () => this.scene.start('OnlineScene')]);
     if (hasTournamentInProgress()) entries.unshift([s.continueTournament, () => this.scene.start('TournamentScene')]);
-    const y0 = 214;
-    const gap = entries.length > 6 ? 40 : 44;
+    // More entries (desktop LAN, CONTINUE) start higher and sit closer, so the
+    // last button and the hint stay where they are with six
+    const many = entries.length > 7;
+    const y0 = entries.length > 6 ? 196 : 214;
+    const gap = many ? 34 : entries.length > 6 ? 40 : 44;
     const buttons = entries.map(([label, action], i) => new Button(this, GAME_WIDTH / 2, y0 + gap * i, label, action, i === 0
-      ? { width: 220, height: 40, fontSize: 20 }
-      : { width: 220 }));
+      ? { width: 220, height: many ? 36 : 40, fontSize: 20 }
+      : { width: 220, height: many ? 32 : undefined }));
     // Desktop app: a red X in the top-right corner quits (after a YES / NO
     // question). It is the last menu item, so ↑ from the first button and
     // a gamepad reach it too; Esc / pad B ask the same question.

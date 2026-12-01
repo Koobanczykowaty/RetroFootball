@@ -8,6 +8,8 @@ release/
 desktop/web/
 build/
 release-desktop/
+# Online server build (npm run server)
+dist-server/
 
 # User's local file, not part of the project
 README.zip
