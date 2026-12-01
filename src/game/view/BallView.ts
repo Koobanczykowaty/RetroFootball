@@ -6,6 +6,7 @@
 import Phaser from 'phaser';
 import { BALL } from '../../core/config/GameplayConfig';
 import type { Ball } from '../../core/entities/Ball';
+import { drawPos } from './Interp';
 
 const TRAIL_LENGTH = 7;
 
@@ -24,22 +25,27 @@ export class BallView {
     this.update(0);
   }
 
-  /** @param dt game time since the last frame (seconds; 0 while paused) */
-  update(dt: number): void {
+  /**
+   * @param dt game time since the last frame (seconds; 0 while paused)
+   * @param alpha where between the last two ticks to draw (1 = latest)
+   */
+  update(dt: number, alpha = 1): void {
     const b = this.ball;
     const free = b.ownerId === null;
     const speed = free ? b.getSpeed() : 0;
     if (free) this.rollDistance += speed * dt;
-    const x = Math.round(b.x);
-    const y = Math.round(b.y);
+    const pos = drawPos(b, alpha);
+    const z = b.prevZ + (b.z - b.prevZ) * alpha;
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
 
-    this.sprite.setPosition(x, Math.round(b.y - b.z));
+    this.sprite.setPosition(x, Math.round(pos.y - z));
     // Low ball is y-sorted with players; high ball is drawn above them
-    this.sprite.setDepth(b.z > 6 ? 10 : 5 + y * 0.001 + 0.0005);
+    this.sprite.setDepth(z > 6 ? 10 : 5 + y * 0.001 + 0.0005);
     this.sprite.setFrame(speed > BALL.trailSpeed ? 2 : Math.floor(this.rollDistance / 6) % 2);
 
-    const shadowScale = 1 - Math.min(b.z / 80, 0.5);
-    this.shadow.setPosition(x, y + 3).setScale(shadowScale).setAlpha(0.9 - Math.min(b.z / 60, 0.5));
+    const shadowScale = 1 - Math.min(z / 80, 0.5);
+    this.shadow.setPosition(x, y + 3).setScale(shadowScale).setAlpha(0.9 - Math.min(z / 60, 0.5));
 
     // Trail for power shots / very fast balls (only advances while time runs)
     if (dt > 0) {

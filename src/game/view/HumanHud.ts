@@ -11,6 +11,7 @@ import type { HumanControl } from '../../core/HumanControl';
 import { predictAerialContact } from '../../core/logic/Aerial';
 import type { MatchSimulation } from '../../core/MatchSimulation';
 import { pixelStroke, textStyle } from '../ui/Theme';
+import { drawPos } from './Interp';
 
 export class HumanHud {
   /** Countdown above our keeper while he holds the ball. */
@@ -33,8 +34,9 @@ export class HumanHud {
     const h = this.human;
     const p = h.controlled;
     if (!p) return;
-    const x = Math.round(p.x);
-    const y = Math.round(p.y);
+    const pos = drawPos(p, this.sim.renderAlpha);
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
 
     // Countdown to the keeper's automatic kick
     if (p.role === 'goalkeeper' && p.hasBall) {
@@ -76,11 +78,11 @@ export class HumanHud {
         // Yellow hint: who a pass would go to (follows the held direction;
         // none with manual passes, which have no receiver)
         const t = h.options.passAssist === 'auto' ? this.sim.actions.passTarget(p, h.heldDir.x, h.heldDir.y) : null;
-        if (t) drawHintArrow(g, t, 0xffe14d);
+        if (t) drawHintArrow(g, t, 0xffe14d, this.sim.renderAlpha);
       } else {
         // Blue hint: who a switch would select
         const t = h.switchTarget(false, h.heldDir.x, h.heldDir.y);
-        if (t && t !== p) drawHintArrow(g, t, 0x7fd8ff);
+        if (t && t !== p) drawHintArrow(g, t, 0x7fd8ff, this.sim.renderAlpha);
         // Header / volley chance: a small marker above the head (cyan header,
         // green volley; white once D or S was pressed for it)
         const ball = this.sim.ball;
@@ -102,9 +104,10 @@ export class HumanHud {
 }
 
 /** Small down-pointing pixel arrow with a dark outline above a player. */
-function drawHintArrow(g: Phaser.GameObjects.Graphics, target: Player, color: number): void {
-  const tx = Math.round(target.x);
-  const ty = Math.round(target.y) - 17;
+function drawHintArrow(g: Phaser.GameObjects.Graphics, target: Player, color: number, alpha: number): void {
+  const pos = drawPos(target, alpha);
+  const tx = Math.round(pos.x);
+  const ty = Math.round(pos.y) - 17;
   g.fillStyle(0x0b0f1c, 0.9);
   g.fillRect(tx - 4, ty - 1, 9, 2);
   g.fillRect(tx - 3, ty + 1, 7, 2);

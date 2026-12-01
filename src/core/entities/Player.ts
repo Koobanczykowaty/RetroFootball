@@ -24,6 +24,9 @@ export class Player {
 
   public x: number;
   public y: number;
+  /** Position before the latest tick: the client draws between it and x/y. */
+  public prevX: number;
+  public prevY: number;
   public vx = 0;
   public vy = 0;
   public facingX: number;
@@ -72,6 +75,8 @@ export class Player {
     this.homeX = x;
     this.homeY = y;
     this.facingX = this.sides.attackDir(teamIndex);
+    this.prevX = x;
+    this.prevY = y;
   }
 
   /**
@@ -216,10 +221,18 @@ export class Player {
     return distance(this.x, this.y, ox, oy);
   }
 
+  /** Remember the position before a tick (see prevX). */
+  savePrev(): void {
+    this.prevX = this.x;
+    this.prevY = this.y;
+  }
+
   /** Teleport (kickoff reset). */
   placeAt(x: number, y: number): void {
     this.x = x;
     this.y = y;
+    this.prevX = x; // a teleport: no drawing in between
+    this.prevY = y;
     this.vx = 0;
     this.vy = 0;
     this.hasBall = false;

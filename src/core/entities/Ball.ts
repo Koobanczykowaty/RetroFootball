@@ -25,6 +25,10 @@ export class Ball {
   public vx = 0;
   public vy = 0;
   public vz = 0;
+  /** Position before the latest tick: the client draws between it and x/y/z. */
+  public prevX: number;
+  public prevY: number;
+  public prevZ = 0;
 
   public ownerId: number | null = null;
   public ownerTeam: number | null = null;
@@ -44,6 +48,15 @@ export class Ball {
   constructor(x: number, y: number) {
     this.x = x;
     this.y = y;
+    this.prevX = x;
+    this.prevY = y;
+  }
+
+  /** Remember the position before a tick (see prevX). */
+  savePrev(): void {
+    this.prevX = this.x;
+    this.prevY = this.y;
+    this.prevZ = this.z;
   }
 
   reset(x: number, y: number): void {
@@ -53,6 +66,7 @@ export class Ball {
     this.vx = 0;
     this.vy = 0;
     this.vz = 0;
+    this.savePrev(); // a teleport: no drawing in between
     this.ownerId = null;
     this.ownerTeam = null;
     this.lastTouchTeam = null;

@@ -8,6 +8,7 @@ import Phaser from 'phaser';
 import type { MarkerId } from '../assets/AssetGenerator';
 import { PLAYER } from '../../core/config/GameplayConfig';
 import type { Player } from '../../core/entities/Player';
+import { drawPos } from './Interp';
 
 /** Spritesheet frame indices (see AssetGenerator). */
 export const PLAYER_FRAME = {
@@ -54,8 +55,15 @@ export class PlayerView {
     this.sync();
   }
 
-  /** @param ms game time since the last frame (0 while paused) */
-  update(ms: number): void {
+  /** Where between the last two ticks to draw (MatchSimulation.renderAlpha). */
+  private alpha = 1;
+
+  /**
+   * @param ms game time since the last frame (0 while paused)
+   * @param alpha where between the last two ticks to draw (1 = latest)
+   */
+  update(ms: number, alpha = 1): void {
+    this.alpha = alpha;
     this.animate(ms);
     this.sync();
   }
@@ -115,8 +123,9 @@ export class PlayerView {
 
   private sync(): void {
     const p = this.player;
-    const x = Math.round(p.x);
-    const y = Math.round(p.y);
+    const pos = drawPos(p, this.alpha);
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
     this.sprite.setPosition(x, y + this.offsetY);
     this.sprite.setDepth(5 + y * 0.001);
     this.marker?.setPosition(x, y + 9);

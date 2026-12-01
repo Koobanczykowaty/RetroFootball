@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AI_PROFILES, TEAMMATE_PROFILE } from '../src/core/config/GameplayConfig';
-import { MatchOptions, MatchSimulation } from '../src/core/MatchSimulation';
+import { MatchOptions, MatchSimulation, TICK_MS } from '../src/core/MatchSimulation';
 import { Rng } from '../src/core/Rng';
 import { EMPTY_RAW, RawInput } from '../src/core/systems/InputTypes';
 
@@ -124,6 +124,23 @@ describe('MatchSimulation (headless)', () => {
 
   it('a different seed gives a different match', () => {
     expect(playMatch(1).fingerprint).not.toBe(playMatch(2).fingerprint);
+  });
+
+  it('fixed timestep: the same match at any frame rate (60, 120 or 20 frames per second)', () => {
+    const TICKS = 2400; // past half time with 0.5-minute matches
+    const play = (frameMs: number): string => {
+      const run = new HeadlessRun(5);
+      while (run.sim.ticks < TICKS) {
+        // Input changes every 6 ticks, so every frame rate feeds each tick the same keys
+        run.sim.step(frameMs, [scriptedInput(Math.floor(run.sim.ticks / 6) * 6)]);
+        run.sim.drainEvents();
+      }
+      expect(run.sim.ticks).toBe(TICKS);
+      return run.fingerprint;
+    };
+    const at60 = play(TICK_MS);
+    expect(play(TICK_MS / 2)).toBe(at60);
+    expect(play(TICK_MS * 3)).toBe(at60);
   });
 
   it('two matches in one process do not affect each other (change of ends is per match)', () => {

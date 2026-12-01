@@ -29,6 +29,13 @@ import { CollisionSystem } from './systems/CollisionSystem';
 import { EMPTY_RAW, RawInput } from './systems/InputTypes';
 import { MatchState, MatchSystem } from './systems/MatchSystem';
 
+/**
+ * Length of one simulation tick (real ms). The world always advances in these
+ * fixed steps, whatever the client's frame rate, so the same seed and the same
+ * input per tick give the same match on any machine (network play, replays).
+ */
+export const TICK_MS = 1000 / 60;
+
 export interface MatchOptions {
   /** Seed for every random decision in the match. */
   seed: number;
@@ -69,8 +76,18 @@ export class MatchSimulation {
   /** Game-time delayed checks (test metrics). */
   private timers: Array<{ leftMs: number; run: () => void }> = [];
   private metricsMs = 0;
-  /** Game time of the last step (seconds; slowed in the goal slow motion, 0 while paused): for animations. */
+  /** Real time not yet simulated (less than one tick). */
+  private accMs = 0;
+  /** Ticks simulated since the start (fixed steps of TICK_MS). */
+  ticks = 0;
+  /** Game time simulated by the last step, over all its ticks (seconds; slowed in the goal slow motion, 0 while paused): for animations. */
   lastDt = 0;
+  /**
+   * Where between the previous and the latest tick the client should draw
+   * (0..1, see Player/Ball prevX/prevY). 1 = the latest state, which is what
+   * a LAN guest (it never steps) always draws.
+   */
+  renderAlpha = 1;
 
   constructor(opts: MatchOptions) {
     // First half: team 0 attacks right (sides belong to this match only)
@@ -140,12 +157,31 @@ export class MatchSimulation {
   // ================================================================ frame
 
   /**
-   * Advance one frame.
+   * Advance by one client frame: as many fixed ticks as fit into the real
+   * time so far (none on a short frame, several on a long one). The rest
+   * waits for the next frame; `renderAlpha` says how far into it we are.
    * @param realMs real time since the last frame (already clamped by the caller)
-   * @param inputs each human's raw input this frame, in player order
+   * @param inputs each human's raw input this frame, in player order (used by every tick of the frame)
    */
   step(realMs: number, inputs: readonly RawInput[]): void {
     this.humans.forEach((h, i) => h.setRaw(inputs[i] ?? EMPTY_RAW));
+    this.accMs += realMs;
+    let dt = 0;
+    // The epsilon keeps float sums like 3 × 16.67 = 50 from losing a tick
+    while (this.accMs >= TICK_MS - 1e-6) {
+      this.accMs -= TICK_MS;
+      dt += this.tick(TICK_MS);
+    }
+    this.lastDt = dt;
+    this.renderAlpha = Math.min(1, Math.max(0, this.accMs / TICK_MS));
+  }
+
+  /** One fixed step of the match. Returns the game time it simulated (s). */
+  private tick(realMs: number): number {
+    this.ticks++;
+    // Where everything was before this tick (the client draws in between)
+    for (const p of this.world.players) p.savePrev();
+    this.ball.savePrev();
 
     // Game speed scales the world; the match clock and timers stay in real time
     let dt = (realMs / 1000) * this.speedScale;
@@ -161,7 +197,6 @@ export class MatchSimulation {
       }
     }
     const state = this.match.update(matchMs);
-    this.lastDt = state === 'paused' ? 0 : dt;
     if (state !== this.lastState) {
       const from = this.lastState;
       this.lastState = state;
@@ -190,8 +225,9 @@ export class MatchSimulation {
         this.collisions.placeCarriedBall();
         break;
       case 'paused':
-        break;
+        return 0;
     }
+    return dt;
   }
 
   private simulate(dt: number, inputMs: number): void {
