@@ -60,6 +60,9 @@ export interface Strings {
   // Controls reference
   colKeyboard: string;
   colPad: string;
+  colTouch: string;
+  /** The touch stick, as named in the controls reference. */
+  touchStick: string;
   secMovement: string;
   secWithBall: string;
   secWithoutBall: string;
@@ -233,6 +236,8 @@ const EN: Strings = {
   settingsSaved: 'Settings are saved in this browser.',
   colKeyboard: 'KEYBOARD',
   colPad: 'XBOX PAD',
+  colTouch: 'TOUCH',
+  touchStick: 'STICK',
   secMovement: 'MOVEMENT',
   secWithBall: 'WITH THE BALL',
   secWithoutBall: 'WITHOUT THE BALL',
@@ -401,6 +406,8 @@ const PL: Strings = {
   settingsSaved: 'Ustawienia są zapisywane w tej przeglądarce.',
   colKeyboard: 'KLAWIATURA',
   colPad: 'PAD XBOX',
+  colTouch: 'DOTYK',
+  touchStick: 'GAŁKA',
   secMovement: 'RUCH',
   secWithBall: 'Z PIŁKĄ',
   secWithoutBall: 'BEZ PIŁKI',
