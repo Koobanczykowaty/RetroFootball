@@ -70,6 +70,9 @@ export class SoundManager {
       };
       window.addEventListener('keydown', unlock);
       window.addEventListener('pointerdown', unlock);
+      // A touch only counts as a user gesture when the finger lifts
+      window.addEventListener('pointerup', unlock);
+      window.addEventListener('touchend', unlock);
     } catch {
       this.failed = true;
       console.warn('Web Audio API not available — sound disabled');

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="description" content="RetroFootball — a fast 2D pixel-art arcade football game." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <title>RetroFootball</title>
@@ -19,6 +19,11 @@
       background-color: #1a1a2e;
       user-select: none;
       -webkit-user-select: none;
+      /* Touch: no browser zoom, scroll or pull-to-refresh over the game */
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
     }
     #game-container {
       width: 100%;

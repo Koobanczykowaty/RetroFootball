@@ -8,6 +8,9 @@ release/
 desktop/web/
 build/
 release-desktop/
+# Android app (npm run build:android): web bundle copied into android/
+dist-android/
+release-android/
 # Online server build (npm run server)
 dist-server/
 

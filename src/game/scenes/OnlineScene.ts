@@ -11,9 +11,11 @@ import { saveSettings, settings } from '../config/Settings';
 import { t } from '../config/i18n';
 import { setNet } from '../net/NetSession';
 import { online } from '../net/OnlineSession';
+import { touchActive } from '../platform/Touch';
 import { soundManager } from '../systems/SoundManager';
 import { Button } from '../ui/Button';
 import { createEventDeduper, MenuNavigator } from '../ui/MenuNavigator';
+import { SoftKeyboard } from '../ui/SoftKeyboard';
 import { UI, textStyle, titleStyle } from '../ui/Theme';
 
 /** What is being typed (null = nothing). */
@@ -22,11 +24,20 @@ type Typing = { field: 'code' | 'server'; text: string } | null;
 const CODE_LENGTH = 4;
 const SERVER_MAX = 60;
 
+/** What a field accepts: code letters (upper case) or address characters (lower case). */
+function filterTyped(field: 'code' | 'server', text: string): string {
+  return field === 'code'
+    ? text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, CODE_LENGTH)
+    : text.replace(/[^\w.:/[\]-]/g, '').toLowerCase().slice(0, SERVER_MAX);
+}
+
 export class OnlineScene extends Phaser.Scene {
   private status!: Phaser.GameObjects.Text;
   private serverButton!: Button;
   private nav!: MenuNavigator;
   private typing: Typing = null;
+  /** Touch screen: the phone's keyboard while typing. */
+  private softKeyboard: SoftKeyboard | null = null;
   private off: Array<() => void> = [];
   /** Phaser can deliver a key event twice (see createEventDeduper). */
   private readonly typeOnce = createEventDeduper();
@@ -72,6 +83,7 @@ export class OnlineScene extends Phaser.Scene {
       for (const off of this.off) off();
       this.off = [];
       this.input.keyboard?.off('keydown', this.typeHandler);
+      this.closeSoftKeyboard();
     });
   }
 
@@ -107,12 +119,30 @@ export class OnlineScene extends Phaser.Scene {
     this.nav.deactivate();
     // Next frame, so the Enter that chose the button isn't typed
     this.time.delayedCall(1, () => this.input.keyboard?.on('keydown', this.typeHandler));
+    if (touchActive()) {
+      const typing = this.typing;
+      this.softKeyboard = new SoftKeyboard(typing.text, {
+        onInput: (text) => {
+          typing.text = filterTyped(typing.field, text);
+          this.showTyping();
+          return typing.text;
+        },
+        onEnter: () => this.onType({ key: 'Enter' } as KeyboardEvent),
+        onEscape: () => this.onType({ key: 'Escape' } as KeyboardEvent),
+      });
+    }
     this.showTyping();
+  }
+
+  private closeSoftKeyboard(): void {
+    this.softKeyboard?.close();
+    this.softKeyboard = null;
   }
 
   private stopTyping(focus: number): void {
     this.typing = null;
     this.input.keyboard?.off('keydown', this.typeHandler);
+    this.closeSoftKeyboard();
     this.time.delayedCall(1, () => this.nav.activate(focus));
   }
 
@@ -148,10 +178,8 @@ export class OnlineScene extends Phaser.Scene {
         this.stopTyping(focus);
       }
       return;
-    } else if (typing.field === 'code') {
-      if (/^[a-zA-Z0-9]$/.test(e.key) && typing.text.length < CODE_LENGTH) typing.text += e.key.toUpperCase();
-    } else if (/^[\w.:/[\]-]$/.test(e.key) && typing.text.length < SERVER_MAX) {
-      typing.text += e.key.toLowerCase();
+    } else if (e.key.length === 1) {
+      typing.text = filterTyped(typing.field, typing.text + e.key);
     }
     this.showTyping();
   }

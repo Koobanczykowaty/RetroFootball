@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch screen before Android 12: the pixel ball on the game's dark background -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ic_launcher_background" />
+    <item android:gravity="center">
+        <bitmap android:src="@drawable/splash_ball" android:filter="false" />
+    </item>
+</layer-list>

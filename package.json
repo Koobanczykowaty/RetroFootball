@@ -15,11 +15,16 @@
     "build:desktop": "tsc && vite build --mode desktop && node scripts/desktop-icon.mjs && electron-builder --win",
     "test:desktop": "node scripts/desktop-test.mjs",
     "test:lan": "node scripts/lan-test.mjs",
+    "build:android": "tsc && vite build --mode android && node scripts/android-icon.mjs && cap sync android && node scripts/android-build.mjs",
     "build:server": "vite build --config src/server/vite.config.ts",
     "server": "npm run build:server && node dist-server/main.js",
     "test:online": "vite build --mode desktop && npm run build:server && node scripts/online-test.mjs"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@types/ws": "^8.18.2",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",

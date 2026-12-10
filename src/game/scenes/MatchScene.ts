@@ -32,6 +32,8 @@ import { loadTournament, recordAndSave } from '../config/TournamentStore';
 import { Pitch } from '../entities/Pitch';
 import { GamepadInput, PAD, PadEdges, PadState, connectedPads, padForPlayer } from '../systems/Gamepad';
 import { InputSystem, KeyboardInput } from '../systems/InputSystem';
+import { touchActive } from '../platform/Touch';
+import { TouchControls } from '../ui/TouchControls';
 import { soundManager } from '../systems/SoundManager';
 import { HUD } from '../ui/HUD';
 import { FulltimeInfo, MatchOverlay } from '../ui/MatchOverlay';
@@ -117,6 +119,8 @@ export class MatchScene extends Phaser.Scene {
   private humanTeams: number[] = [];
   /** Each human's input devices, in player order (null: a LAN player on the other machine). */
   private devices: Array<InputSystem | null> = [];
+  /** On-screen stick and buttons of the human on this device (P1; network: ours). */
+  private touch: TouchControls | null = null;
   private resumedAt = 0;
   private wasPowerShot = false;
   private stadium: StadiumId = 'narodowy';
@@ -158,6 +162,7 @@ export class MatchScene extends Phaser.Scene {
     else if (this.mode === 'coop') this.humanTeams = [keyboardTeam, keyboardTeam];
     else this.humanTeams = [keyboardTeam];
     this.devices = [];
+    this.touch = null;
     this.huds = [];
     this.playerViews = [];
     this.wasPowerShot = false;
@@ -254,6 +259,10 @@ export class MatchScene extends Phaser.Scene {
       for (const s of sources) input.addSource(s);
       return input;
     };
+    // Touch controls drive the keyboard human (P1; network: ours). Tests use bots.
+    const bots = !!this.sceneData.sim || !!this.sceneData.lanBot;
+    this.touch = this.humanTeams.length > 0 && !bots ? new TouchControls(this, () => this.pause()) : null;
+    const touch: InputSource[] = this.touch ? [this.touch] : [];
     this.devices = this.humanTeams.map((team, i) => {
       if (this.net) {
         // LAN: only this machine's human has devices; the other one's input
@@ -263,7 +272,7 @@ export class MatchScene extends Phaser.Scene {
           return inputFrom(new BotInput(() => this.world, undefined, team,
             () => this.simulation.humans[i]?.controlled ?? null));
         }
-        return inputFrom(new KeyboardInput(this), new GamepadInput());
+        return inputFrom(new KeyboardInput(this), new GamepadInput(), ...touch);
       }
       if (this.sceneData.simTwoPlayer || this.sceneData.simCoop) {
         // Test: one bot per human, each through its own HumanControl
@@ -275,10 +284,10 @@ export class MatchScene extends Phaser.Scene {
         // when only one is connected). Re-evaluated every frame, so plugging a pad
         // in mid-match works.
         return i === 0
-          ? inputFrom(new KeyboardInput(this), new GamepadInput(() => padForPlayer(connectedPads(), 1)))
+          ? inputFrom(new KeyboardInput(this), new GamepadInput(() => padForPlayer(connectedPads(), 1)), ...touch)
           : inputFrom(new GamepadInput(() => padForPlayer(connectedPads(), 2)));
       }
-      const input = inputFrom(new KeyboardInput(this), new GamepadInput());
+      const input = inputFrom(new KeyboardInput(this), new GamepadInput(), ...touch);
       if (this.sceneData.simHuman) {
         this.bot = new BotInput(() => this.world, () => this.sim?.event('keeperHeldShoot'));
         input.addSource(this.bot);
@@ -375,6 +384,9 @@ export class MatchScene extends Phaser.Scene {
     this.hud.update(m.data, m.getFormattedTime(), !soundManager.enabled);
     this.fx.clear();
     for (const h of this.huds) h.draw(this.fx);
+    // Hidden while paused, during the goal zoom (with the HUD) and at full time
+    this.touch?.update(touchActive() && !this.pauseMenu.visible && this.hud.visible
+      && this.simulation.state !== 'fulltime' && !this.netEnded);
   }
 
   /** What every human holds right now, in player order (LAN host: the guest's from the network). */
@@ -860,6 +872,7 @@ export class MatchScene extends Phaser.Scene {
     this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur, this);
     for (const d of this.devices) d?.destroy();
     this.devices = [];
+    this.touch = null;
     for (const h of this.huds) h.destroy();
     this.huds = [];
     for (const off of this.netOff) off();

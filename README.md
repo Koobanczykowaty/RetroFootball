@@ -47,6 +47,7 @@ Zawartość `dist/` to gotowa statyczna strona (index.html + jeden plik JS).
 | `npm run test:sim -- [mecze] [minuty]` | Test integracyjny: rozgrywa mecze w headless Chrome/Edge (wymaga wcześniejszego `npm run build`) |
 | `npm run build:single` | Wersja na PC: cała gra w jednym pliku `release/RetroFootball.html` |
 | `npm run desktop` | Uruchamia aplikację desktop (Electron) do testów |
+| `npm run build:android` | Aplikacja na Androida: `release-android/RetroFootball-<wersja>.apk` (wymaga JDK 21 i Android SDK) |
 | `npm run build:desktop` | Aplikacja desktop na Windows: instalator i wersja przenośna w `release-desktop/` |
 | `npm run test:desktop [-- --packaged]` | Rozgrywa mecz testowy w aplikacji desktop (`--packaged`: w zbudowanym `.exe`) |
 | `npm run test:lan` | Test LAN: wykrywanie gier i mecz między dwiema instancjami aplikacji na tym komputerze |
@@ -93,6 +94,16 @@ Tylko w aplikacji desktop: **GRA W SIECI** w menu głównym. Dwóch graczy na dw
 - Na innym komputerze Windows może zapytać o dostęp do sieci dla Node.js (serwer): trzeba zezwolić. Strona z GitHub Pages (HTTPS) połączy się tylko z serwerem na `localhost`; do gry przez sieć domową uruchom grę przez `npm run dev -- --host` (drugi komputer otwiera `http://<IP komputera>:3000`) albo użyj aplikacji desktop.
 
 
+### Aplikacja na Androida
+
+```bash
+npm run build:android
+```
+
+Powstaje **`release-android/RetroFootball-<wersja>.apk`**. Plik wysyła się na telefon i instaluje (Android zapyta o zgodę na instalację z nieznanego źródła). APK jest podpisany kluczem debug, czyli nadaje się do testów, nie do Sklepu Google Play. Gra działa w poziomie, na pełnym ekranie, ekran nie gaśnie w trakcie gry. Sterowanie: dotyk (niżej) albo pad podłączony przez Bluetooth. Przycisk **Wstecz** działa jak Esc: cofa w menu, pauzuje mecz, a w menu głównym pyta o wyjście z gry. Gra online działa jak w przeglądarce (ONLINE → SERWER: adres IP komputera z serwerem). LAN jest tylko w aplikacji desktop.
+
+Budowanie wymaga JDK 21 i Android SDK. Skrypt szuka ich w `JAVA_HOME` / `ANDROID_HOME`, a domyślnie w `%USERPROFILE%\Android\jdk-21` i `%USERPROFILE%\Android\sdk`. Projekt Androida (Capacitor) jest w folderze `android/`, a ikony generuje `scripts/android-icon.mjs` z `public/favicon.svg`.
+
 ### GitHub Pages (link w przeglądarce)
 
 Gra publikuje się automatycznie przy każdym `git push` na gałąź `main` (workflow `.github/workflows/deploy-pages.yml`: testy jednostkowe → build → publikacja). Jednorazowa konfiguracja:
@@ -138,6 +149,19 @@ Menu obsługuje mysz i klawiaturę (↑↓ wybór, ←→ zmiana opcji, Enter/Sp
 | View (⧉) | Wycisz dźwięk | Wycisz dźwięk |
 
 W menu gry: gałka / D-pad wybór, A zatwierdź, B wstecz. Pad i klawiatura działają jednocześnie, a obie kolumny są też na ekranie CONTROLS.
+
+**Ekran dotykowy** (telefon, tablet, aplikacja na Androida): przyciski pojawiają się w meczu po pierwszym dotknięciu ekranu (w aplikacji na Androida zawsze). W przeglądarce na telefonie pierwsze dotknięcie włącza też pełny ekran w poziomie.
+
+| Dotyk | Z piłką | Bez piłki |
+|---|---|---|
+| Gałka (lewa połowa ekranu, pojawia się pod kciukiem) | Ruch | Ruch |
+| SPRINT (przytrzymaj) | Sprint | Sprint |
+| PODAJ (przytrzymaj) | Podanie (jak S) | Zmiana zawodnika (w kierunku gałki) |
+| STRZAŁ (przytrzymaj) | Strzał (jak D) | – |
+| LOB (przytrzymaj) | Lob (jak A) | Wślizg |
+| ❚❚ (prawy górny róg) | Pauza | Pauza |
+
+Palec przesunięty z jednego przycisku na drugi (np. ze SPRINT na PODAJ) przełącza przycisk bez odrywania. Menu obsługuje się dotykiem, a przy wpisywaniu kodu pokoju lub adresu serwera pojawia się klawiatura telefonu. W trybie 2 GRACZY dotyk steruje graczem P1.
 
 **Zmiana zawodnika strzałkami:** przytrzymaj strzałkę i naciśnij W (albo S bez piłki; na padzie LB), żeby wybrać zawodnika w tym kierunku: strzałka w górę wybiera zawodnika wyżej, w lewo zawodnika po lewej, działają też skosy. Niebieska strzałka nad zawodnikiem pokazuje, na kogo przełączy W.
 

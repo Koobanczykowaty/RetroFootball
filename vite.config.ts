@@ -27,7 +27,10 @@ export default defineConfig(({ mode }) => {
   // file that runs by double-click (no server, no install).
   // `vite build --mode desktop` → desktop/web/index.html: the same single file,
   // loaded by the Electron app (it never touches release/).
+  // `vite build --mode android` → dist-android/: the normal web build for the
+  // Android app (Capacitor copies it into android/; see platform/Touch.ts).
   const desktop = mode === 'desktop';
+  const android = mode === 'android';
   const single = mode === 'single' || desktop;
   return {
     // Relative paths: the build works from any sub-path (GitHub Pages serves
@@ -42,9 +45,9 @@ export default defineConfig(({ mode }) => {
     publicDir: single ? false : 'public',
     build: {
       target: 'es2020',
-      outDir: desktop ? 'desktop/web' : single ? 'release' : 'dist',
+      outDir: desktop ? 'desktop/web' : single ? 'release' : android ? 'dist-android' : 'dist',
       assetsDir: 'assets',
-      sourcemap: !single,
+      sourcemap: !single && !android,
       emptyOutDir: true,
       // Web build: Phaser goes into its own chunk. It changes only when the
       // library is upgraded, so after a game update browsers re-download just

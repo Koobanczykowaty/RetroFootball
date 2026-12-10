@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from './core/config/GameplayConfig';
 import { applyPageLanguage } from './game/config/i18n';
+import { initTouch } from './game/platform/Touch';
 import { BootScene } from './game/scenes/BootScene';
 import { MenuScene } from './game/scenes/MenuScene';
 import { TeamSelectScene } from './game/scenes/TeamSelectScene';
@@ -46,12 +47,15 @@ const config: Phaser.Types.Core.GameConfig = {
   input: {
     keyboard: true,
     mouse: true,
-    touch: false,
+    // Touch: menus by tapping, and the on-screen controls in a match (stick + buttons at once)
+    touch: true,
+    activePointers: 4,
   },
   disableContextMenu: true,
 };
 
 applyPageLanguage();
+initTouch();
 const game = new Phaser.Game(config);
 
 /**

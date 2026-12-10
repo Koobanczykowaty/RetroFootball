@@ -105,6 +105,11 @@ export interface Strings {
   statTackles: string;
   rematch: string;
   hudMuted: string;
+  /** On-screen touch buttons (short: they sit inside a small circle). */
+  touchPass: string;
+  touchShoot: string;
+  touchLob: string;
+  touchSprint: string;
   hudCpu: (d: Difficulty) => string;
   hudHalf: (half: number) => string;
   hudExtraTime: string;
@@ -271,6 +276,10 @@ const EN: Strings = {
   statTackles: 'TACKLES WON',
   rematch: 'REMATCH',
   hudMuted: 'SOUND OFF (M)',
+  touchPass: 'PASS',
+  touchShoot: 'SHOOT',
+  touchLob: 'LOB',
+  touchSprint: 'SPRINT',
   hudCpu: (d) => `CPU: ${d.toUpperCase()}`,
   hudHalf: (h) => (h === 1 ? '1ST' : '2ND'),
   hudExtraTime: 'ET',
@@ -435,6 +444,10 @@ const PL: Strings = {
   statTackles: 'ODBIORY',
   rematch: 'REWANŻ',
   hudMuted: 'WYCISZONO (M)',
+  touchPass: 'PODAJ',
+  touchShoot: 'STRZAŁ',
+  touchLob: 'LOB',
+  touchSprint: 'SPRINT',
   hudCpu: (d) => `CPU: ${PL_DIFFICULTY[d]}`,
   hudHalf: (h) => (h === 1 ? '1 POŁ.' : '2 POŁ.'),
   hudExtraTime: 'DOGR.',

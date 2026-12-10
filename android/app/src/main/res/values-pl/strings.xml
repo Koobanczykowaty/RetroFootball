@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Polish name, like the browser tab title (config/i18n.ts) -->
+    <string name="app_name">Retro Gała</string>
+    <string name="title_activity_main">Retro Gała</string>
+</resources>
