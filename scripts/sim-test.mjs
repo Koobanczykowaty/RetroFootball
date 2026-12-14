@@ -120,6 +120,10 @@ async function runSim(label, human, twoPlayer = false, coop = false, cup = false
       failures.push(`${tag}: players exceeded sprint speed in ${r.events.overspeed} frames (max ${r.events.maxSpeed} px/s)`);
     }
     if (s.shots[0] + s.shots[1] === 0) failures.push(`${tag}: no shots were taken`);
+    if (r.events.kickoffIntrusion) {
+      failures.push(`${tag}: the defending team was inside the centre circle before the kickoff was played (${r.events.kickoffIntrusion} frames)`);
+    }
+    if (!r.events.kickoffPlayed) failures.push(`${tag}: no kickoff was ever played`);
     if (r.events.goalZoomStuck) {
       failures.push(`${tag}: camera still zoomed (or HUD hidden) after ${r.events.goalZoomStuck} goal slow motion(s)`);
     }

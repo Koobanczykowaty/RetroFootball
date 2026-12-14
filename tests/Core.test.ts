@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AI_PROFILES, TEAMMATE_PROFILE } from '../src/core/config/GameplayConfig';
+import { AI_PROFILES, PITCH, TEAMMATE_PROFILE } from '../src/core/config/GameplayConfig';
+import { PITCH_CX, PITCH_CY } from '../src/core/logic/PitchGeometry';
 import { MatchOptions, MatchSimulation, TICK_MS } from '../src/core/MatchSimulation';
 import { Rng } from '../src/core/Rng';
 import { EMPTY_RAW, RawInput } from '../src/core/systems/InputTypes';
@@ -158,5 +159,52 @@ describe('MatchSimulation (headless)', () => {
     expect(sawDifferentEnds).toBe(true);
     expect(a.fingerprint).toBe(alone[0].fingerprint);
     expect(b.fingerprint).toBe(alone[1].fingerprint);
+  });
+});
+
+describe('kickoff: the other team waits until it is played', () => {
+  /** A match where the human's team (0) kicks off first. */
+  function humanKickoff(): MatchSimulation {
+    for (let seed = 1; seed < 200; seed++) {
+      const sim = new MatchSimulation(options(seed));
+      if (sim.match.data.kickoffTeam === 0) return sim;
+    }
+    throw new Error('no seed with team 0 kicking off');
+  }
+
+  function intruders(sim: MatchSimulation, kicking: number): number {
+    return sim.world.players.filter((p) => p.teamIndex !== kicking
+      && Math.hypot(p.x - PITCH_CX, p.y - PITCH_CY) < PITCH.centerCircleRadius - 0.5).length;
+  }
+
+  /** Step until play starts, then `ms` more with the given input. */
+  function play(sim: MatchSimulation, ms: number, input: (i: number) => RawInput): void {
+    let guard = 0;
+    while (sim.state !== 'playing' && guard++ < 1000) sim.step(TICK_MS, [EMPTY_RAW]);
+    for (let i = 0; i * TICK_MS < ms; i++) {
+      sim.step(TICK_MS, [input(i)]);
+      if (sim.world.kickoffPending !== null) expect(intruders(sim, 0)).toBe(0);
+    }
+  }
+
+  it('while the taker keeps the ball in the circle, nobody of the other team enters it or wins the ball', () => {
+    const sim = humanKickoff();
+    play(sim, 4000, () => EMPTY_RAW);
+    expect(sim.world.kickoffPending).toBe(0);
+    expect(sim.world.ball.ownerTeam).toBe(0);
+    expect(sim.world.stats.tackles[1]).toBe(0);
+  });
+
+  it('a pass plays the kickoff', () => {
+    const sim = humanKickoff();
+    play(sim, 600, (i) => ({ ...EMPTY_RAW, pass: i < 6 }));
+    expect(sim.world.kickoffPending).toBeNull();
+  });
+
+  it('dribbling out of the circle plays the kickoff', () => {
+    const sim = humanKickoff();
+    const dir = sim.world.sides.attackDir(0);
+    play(sim, 2500, () => ({ ...EMPTY_RAW, moveX: dir }));
+    expect(sim.world.kickoffPending).toBeNull();
   });
 });

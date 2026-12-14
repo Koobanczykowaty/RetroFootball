@@ -12,7 +12,7 @@
 // ============================================================
 
 import {
-  AIProfile, FORMATIONS, FormationId, MATCH, PLAYER, ROLE_TRAITS,
+  AIProfile, FORMATIONS, FormationId, MATCH, PITCH, PLAYER, ROLE_TRAITS,
 } from './config/GameplayConfig';
 import { Ball } from './entities/Ball';
 import { Player } from './entities/Player';
@@ -242,7 +242,17 @@ export class MatchSimulation {
       this.ai.updateTeam(t, dt, this.profiles[t], this.world.controlled[t]);
     }
     for (const p of this.world.players) p.update(dt);
+    const kickoffWasPending = this.world.kickoffPending;
     this.collisions.update(dt);
+    if (this.telemetry && kickoffWasPending !== null && kickoffWasPending !== undefined) {
+      if (this.world.kickoffPending === null) this.telemetry.event('kickoffPlayed');
+      else {
+        // Test check: nobody of the other team inside the centre circle before the kickoff is played
+        const r = PITCH.centerCircleRadius - 0.5;
+        if (this.world.players.some((p) => p.teamIndex !== kickoffWasPending
+          && Math.hypot(p.x - PITCH_CX, p.y - PITCH_CY) < r)) this.telemetry.event('kickoffIntrusion');
+      }
+    }
     this.ball.update(dt, (strength) => {
       if (strength > 0.2) this.world.events.push({ type: 'sound', cue: 'bounce' });
     });
@@ -465,6 +475,8 @@ export class MatchSimulation {
       this.ball.setOwner(taker.id, kickoffTeam);
       this.collisions.placeCarriedBall();
     }
+    // The other team waits outside the centre circle until the kickoff is played
+    this.world.kickoffPending = taker ? kickoffTeam : null;
     this.ai.reset();
 
     // Each human starts on his team's kickoff taker / most central forward;

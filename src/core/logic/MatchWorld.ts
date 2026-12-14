@@ -36,6 +36,13 @@ export interface MatchWorld {
   events: MatchEvent[];
   /** Which end each team attacks (swapped at half time). */
   sides: PitchSides;
+  /**
+   * The team kicking off while its kickoff hasn't been played yet (null otherwise).
+   * Meanwhile the other team stays out of the centre circle and can't tackle
+   * (CollisionSystem.enforceKickoff). Cleared when the ball leaves the taker's
+   * team or the carrier leaves the circle.
+   */
+  kickoffPending?: number | null;
 }
 
 export function createStats(): MatchStats {

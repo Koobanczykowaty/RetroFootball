@@ -3,12 +3,12 @@
 // interceptions and goalkeeper saves. Decides who has the ball.
 // ============================================================
 
-import { BALL, GOALKEEPER, PLAYER, ROLE_TRAITS } from '../config/GameplayConfig';
+import { BALL, GOALKEEPER, PITCH, PLAYER, ROLE_TRAITS } from '../config/GameplayConfig';
 import type { Player } from '../entities/Player';
 import { ballOwner, MatchWorld } from '../logic/MatchWorld';
 import type { SoundCue } from '../MatchEvents';
 import {
-  PITCH_LEFT, PITCH_RIGHT, PITCH_TOP, PITCH_BOTTOM, clamp, normalize,
+  PITCH_LEFT, PITCH_RIGHT, PITCH_TOP, PITCH_BOTTOM, PITCH_CX, PITCH_CY, clamp, normalize,
 } from '../logic/PitchGeometry';
 
 export interface CollisionEvents {
@@ -33,6 +33,7 @@ export class CollisionSystem {
 
   update(dt: number): void {
     this.separatePlayers();
+    this.enforceKickoff();
     this.resolveTackles();
     this.resolveBallContacts();
     this.placeCarriedBall();
@@ -112,12 +113,57 @@ export class CollisionSystem {
     }
   }
 
+  // ---------------------------------------------------------------- kickoff
+
+  /**
+   * Until the kickoff is played, the team not kicking off stays outside the
+   * centre circle (pushed back to its edge, inward velocity removed). The
+   * kickoff counts as played once the kicking team no longer holds the ball
+   * (pass, shot, lob) or the carrier leaves the circle with it.
+   */
+  enforceKickoff(): void {
+    const kicking = this.world.kickoffPending;
+    if (kicking === null || kicking === undefined) return;
+    const ball = this.world.ball;
+    const carrier = ballOwner(this.world);
+    const r = PITCH.centerCircleRadius;
+    if (ball.ownerTeam !== kicking || !carrier
+      || Math.hypot(carrier.x - PITCH_CX, carrier.y - PITCH_CY) > r) {
+      this.world.kickoffPending = null;
+      return;
+    }
+    for (const p of this.world.players) {
+      if (p.teamIndex === kicking) continue;
+      let dx = p.x - PITCH_CX;
+      let dy = p.y - PITCH_CY;
+      let d = Math.hypot(dx, dy);
+      if (d >= r) continue;
+      if (d < 0.01) {
+        dx = p.x < PITCH_CX ? -1 : 1;
+        dy = 0;
+        d = 1;
+      }
+      const nx = dx / d;
+      const ny = dy / d;
+      p.x = PITCH_CX + nx * r;
+      p.y = PITCH_CY + ny * r;
+      const inward = p.vx * nx + p.vy * ny;
+      if (inward < 0) {
+        p.vx -= nx * inward;
+        p.vy -= ny * inward;
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- tackles
 
   private resolveTackles(): void {
     const ball = this.world.ball;
+    const kicking = this.world.kickoffPending;
     for (const t of this.world.players) {
       if (!t.isTackling || t.tackleResolved) continue;
+      // No challenges on the kickoff taker before the kickoff is played
+      if (kicking !== null && kicking !== undefined && t.teamIndex !== kicking) continue;
       const carrier = ballOwner(this.world);
       if (!carrier || carrier.teamIndex === t.teamIndex) continue;
       // A goalkeeper holding the ball can't be challenged
