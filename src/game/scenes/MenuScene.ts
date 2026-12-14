@@ -8,6 +8,7 @@ import { GAME_WIDTH, GAME_HEIGHT, GAME_VERSION } from '../../core/config/Gamepla
 import { t } from '../config/i18n';
 import { hasTournamentInProgress } from '../config/TournamentStore';
 import { desktopApp } from '../platform/Desktop';
+import { isAndroidApp } from '../platform/Touch';
 import { androidQuit } from '../platform/Touch';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { soundManager } from '../systems/SoundManager';
@@ -95,8 +96,12 @@ export class MenuScene extends Phaser.Scene {
     ];
     // LAN play needs the desktop app (a browser can't host or discover games)
     if (desktopApp()) entries.splice(2, 0, [s.lan, () => this.scene.start('LanScene')]);
-    // Online play works in the browser and the desktop app (after LAN)
-    entries.splice(desktopApp() ? 3 : 2, 0, [s.online, () => this.scene.start('OnlineScene')]);
+    // Online play: only in the desktop app (after LAN) and the Android app for now.
+    // Hidden in the browser builds until a server is hosted (the user's choice):
+    // a page on HTTPS can't reach a ws:// server anyway.
+    if (desktopApp() || isAndroidApp) {
+      entries.splice(desktopApp() ? 3 : 2, 0, [s.online, () => this.scene.start('OnlineScene')]);
+    }
     if (hasTournamentInProgress()) entries.unshift([s.continueTournament, () => this.scene.start('TournamentScene')]);
     // More entries (desktop LAN, CONTINUE) start higher and sit closer, so the
     // last button and the hint stay where they are with six
