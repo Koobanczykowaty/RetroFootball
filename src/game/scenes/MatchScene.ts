@@ -332,6 +332,9 @@ export class MatchScene extends Phaser.Scene {
       onResume: () => this.resume(),
       onRestart: this.net ? undefined : () => this.restartMatch(),
       onMainMenu: () => this.leaveToMenu(),
+      // Touch screens (not in network games: they must keep running): edit the
+      // touch layout, then come back to this paused match
+      onTouchLayout: this.touch && touchActive() && !this.net ? () => this.openTouchLayout() : undefined,
       // Co-op: one row for the shared formation (either player can change it)
       formations: formationHumans.map((h, i) => ({
         label: this.mode === '2p' && !this.net ? t().playerFormation(i + 1) : t().formation,
@@ -354,6 +357,7 @@ export class MatchScene extends Phaser.Scene {
     kb?.on('keydown-M', this.onMuteKey, this);
     this.game.events.on(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown, this);
+    this.events.on(Phaser.Scenes.Events.RESUME, this.onSceneResume, this);
 
     if (this.sceneData.simHuman) this.scheduleScriptedTests();
     if (this.net) this.listenToPeer();
@@ -426,6 +430,17 @@ export class MatchScene extends Phaser.Scene {
     cam.setZoom(this.baseZoom);
     cam.startFollow(this.camTarget, false, CAMERA.follow, CAMERA.follow);
     if (snap) cam.centerOn(ball.x, ball.y);
+  }
+
+  /** Pause menu → TOUCH LAYOUT: the editor runs on top while this scene waits. */
+  private openTouchLayout(): void {
+    this.scene.launch('TouchLayoutScene', { fromMatch: true });
+    this.scene.pause();
+  }
+
+  /** Back from the TOUCH LAYOUT editor (the match itself is still paused). */
+  private onSceneResume(): void {
+    this.touch?.reloadLayout();
   }
 
   /** Every frame before drawing: UI (depth >= UI_DEPTH) on the UI camera only, the world on the main one. */
@@ -933,6 +948,7 @@ export class MatchScene extends Phaser.Scene {
     kb?.off('keydown-M', this.onMuteKey, this);
     this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur, this);
     this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.assignCameras, this);
+    this.events.off(Phaser.Scenes.Events.RESUME, this.onSceneResume, this);
     this.cameras.remove(this.uiCam);
     for (const d of this.devices) d?.destroy();
     this.devices = [];

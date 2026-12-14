@@ -6,6 +6,7 @@
 import {
   AUDIO, CAMERA_ZOOMS, CameraZoom, Difficulty, DIFFICULTIES, FORMATION_IDS, FormationId, GAME_SPEEDS, GameSpeed, MATCH, TEAMS,
 } from '../../core/config/GameplayConfig';
+import { DEFAULT_TOUCH_LAYOUT, TouchLayout, sanitizeTouchLayout } from '../systems/TouchPad';
 import { KIT_FIELDS, KitOverrides } from './Teams';
 
 export type Language = 'pl' | 'en';
@@ -57,6 +58,8 @@ export interface GameSettings {
   lobAssist: AssistMode;
   /** Match camera; null = never chosen (zoomed in on touch screens, whole pitch otherwise). */
   cameraZoom: CameraZoom | null;
+  /** Where the touch controls are and how big (TOUCH LAYOUT screen). */
+  touchLayout: TouchLayout;
   /** Online server: a host name or address (port 47780), or a full ws:// / wss:// URL. */
   onlineServer: string;
   /** UI language. */
@@ -81,6 +84,7 @@ const DEFAULTS: GameSettings = {
   passAssist: 'auto',
   lobAssist: 'manual',
   cameraZoom: null,
+  touchLayout: DEFAULT_TOUCH_LAYOUT,
   onlineServer: 'localhost',
   language: 'en',
 };
@@ -103,7 +107,7 @@ function loadKits(raw: unknown): Record<string, KitOverrides> {
 }
 
 function load(): GameSettings {
-  const s: GameSettings = { ...DEFAULTS, language: browserLanguage(), kits: {} };
+  const s: GameSettings = { ...DEFAULTS, language: browserLanguage(), kits: {}, touchLayout: sanitizeTouchLayout(null) };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return s;
@@ -126,6 +130,7 @@ function load(): GameSettings {
     if (parsed.gameSpeed && GAME_SPEEDS.includes(parsed.gameSpeed)) s.gameSpeed = parsed.gameSpeed;
     if (parsed.passAssist && ASSIST_MODES.includes(parsed.passAssist)) s.passAssist = parsed.passAssist;
     if (parsed.lobAssist && ASSIST_MODES.includes(parsed.lobAssist)) s.lobAssist = parsed.lobAssist;
+    s.touchLayout = sanitizeTouchLayout(parsed.touchLayout);
     if (parsed.cameraZoom && CAMERA_ZOOMS.includes(parsed.cameraZoom)) s.cameraZoom = parsed.cameraZoom;
     if (typeof parsed.onlineServer === 'string' && /^[\w.:/[\]-]{1,100}$/.test(parsed.onlineServer)) {
       s.onlineServer = parsed.onlineServer;

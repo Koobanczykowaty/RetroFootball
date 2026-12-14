@@ -9,10 +9,13 @@
 import Phaser from 'phaser';
 import type { InputSource, RawInput } from '../../core/systems/InputTypes';
 import { t } from '../config/i18n';
-import { TOUCH_BUTTONS, TOUCH_LAYOUT, TouchButtonId, TouchPad } from '../systems/TouchPad';
+import { settings } from '../config/Settings';
+import {
+  ResolvedTouchLayout, TOUCH_BUTTONS, TouchButtonId, TouchPad, resolveTouchLayout,
+} from '../systems/TouchPad';
 import { UI, pixelStroke, textStyle } from './Theme';
 
-const DEPTH = 150;
+export const TOUCH_DEPTH = 150;
 
 /** Button colours (like a pad: A green, B red, X blue, Y yellow). */
 const COLORS: Record<TouchButtonId, number> = {
@@ -22,25 +25,85 @@ const COLORS: Record<TouchButtonId, number> = {
   sprint: 0xe0b52a,
 };
 
-export class TouchControls implements InputSource {
-  private readonly pad = new TouchPad();
-  private readonly gfx: Phaser.GameObjects.Graphics;
-  private readonly labels: Phaser.GameObjects.Text[] = [];
-  private shown = false;
+/** Stick state to draw (TouchPad.stickView). */
+export type StickView = ReturnType<TouchPad['stickView']>;
 
-  /** @param onPause the pause button was tapped */
-  constructor(private readonly scene: Phaser.Scene, private readonly onPause: () => void) {
-    this.gfx = scene.add.graphics().setDepth(DEPTH).setScrollFactor(0);
+/** Draws the stick, buttons and pause (used by the match and the layout editor). */
+export class TouchControlsView {
+  private readonly gfx: Phaser.GameObjects.Graphics;
+  private readonly labels = new Map<TouchButtonId, Phaser.GameObjects.Text>();
+
+  constructor(scene: Phaser.Scene, depth = TOUCH_DEPTH) {
+    this.gfx = scene.add.graphics().setDepth(depth).setScrollFactor(0);
     const s = t();
     const names: Record<TouchButtonId, string> = {
       pass: s.touchPass, shoot: s.touchShoot, lob: s.touchLob, sprint: s.touchSprint,
     };
     for (const id of TOUCH_BUTTONS) {
-      const b = TOUCH_LAYOUT.buttons[id];
-      this.labels.push(scene.add.text(b.x, b.y, names[id], {
+      this.labels.set(id, scene.add.text(0, 0, names[id], {
         ...textStyle(10, UI.text, true), stroke: '#000000', strokeThickness: pixelStroke(10),
-      }).setOrigin(0.5).setDepth(DEPTH + 1).setScrollFactor(0));
+      }).setOrigin(0.5).setDepth(depth + 1).setScrollFactor(0));
     }
+  }
+
+  setVisible(show: boolean): void {
+    this.gfx.setVisible(show);
+    if (!show) this.gfx.clear();
+    for (const l of this.labels.values()) l.setVisible(show);
+  }
+
+  /**
+   * @param highlight a control to outline (the one being dragged in the editor)
+   */
+  draw(
+    l: ResolvedTouchLayout, st: StickView, isHeld: (id: TouchButtonId) => boolean,
+    highlight: TouchButtonId | 'pause' | 'stick' | null = null,
+  ): void {
+    const g = this.gfx;
+    g.clear();
+
+    // Stick: base ring and knob (faint while no thumb holds it)
+    const a = st.active || highlight === 'stick' ? 1 : 0.5;
+    g.fillStyle(0x000000, 0.25 * a);
+    g.fillCircle(st.baseX, st.baseY, l.stickRadius);
+    g.lineStyle(2, highlight === 'stick' ? 0xffd34d : 0xffffff, highlight === 'stick' ? 1 : 0.35 * a);
+    g.strokeCircle(st.baseX, st.baseY, l.stickRadius);
+    g.fillStyle(0xffffff, 0.35 * a);
+    g.fillCircle(st.knobX, st.knobY, l.knobRadius);
+    g.lineStyle(2, 0x000000, 0.5 * a);
+    g.strokeCircle(st.knobX, st.knobY, l.knobRadius);
+
+    for (const id of TOUCH_BUTTONS) {
+      const b = l.buttons[id];
+      const held = isHeld(id) || highlight === id;
+      g.fillStyle(COLORS[id], held ? 0.75 : 0.3);
+      g.fillCircle(b.x, b.y, b.r);
+      g.lineStyle(2, held ? 0xffffff : COLORS[id], held ? 0.9 : 0.7);
+      g.strokeCircle(b.x, b.y, b.r);
+      this.labels.get(id)!.setPosition(b.x, b.y);
+    }
+
+    // Pause: two bars in a circle
+    const p = l.pause;
+    const k = l.scale;
+    g.fillStyle(0x000000, 0.35);
+    g.fillCircle(p.x, p.y, p.r);
+    g.lineStyle(2, highlight === 'pause' ? 0xffd34d : 0xffffff, highlight === 'pause' ? 1 : 0.6);
+    g.strokeCircle(p.x, p.y, p.r);
+    g.fillStyle(0xffffff, 0.8);
+    g.fillRect(p.x - 7 * k, p.y - 8 * k, 5 * k, 16 * k);
+    g.fillRect(p.x + 2 * k, p.y - 8 * k, 5 * k, 16 * k);
+  }
+}
+
+export class TouchControls implements InputSource {
+  private readonly pad = new TouchPad(resolveTouchLayout(settings.touchLayout));
+  private readonly view: TouchControlsView;
+  private shown = false;
+
+  /** @param onPause the pause button was tapped */
+  constructor(private readonly scene: Phaser.Scene, private readonly onPause: () => void) {
+    this.view = new TouchControlsView(scene);
     this.setShown(false);
 
     const input = scene.input;
@@ -48,6 +111,11 @@ export class TouchControls implements InputSource {
     input.on(Phaser.Input.Events.POINTER_MOVE, this.onMove, this);
     input.on(Phaser.Input.Events.POINTER_UP, this.onUp, this);
     input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onUp, this);
+  }
+
+  /** The player changed the layout (TOUCH LAYOUT screen opened from the pause menu). */
+  reloadLayout(): void {
+    this.pad.setLayout(resolveTouchLayout(settings.touchLayout));
   }
 
   private onDown(p: Phaser.Input.Pointer): void {
@@ -72,48 +140,14 @@ export class TouchControls implements InputSource {
   update(show: boolean): void {
     if (show !== this.shown) this.setShown(show);
     if (!show) return;
-    const g = this.gfx;
-    g.clear();
-
-    // Stick: base ring and knob (faint while no thumb holds it)
-    const st = this.pad.stickView();
-    const a = st.active ? 1 : 0.5;
-    g.fillStyle(0x000000, 0.25 * a);
-    g.fillCircle(st.baseX, st.baseY, TOUCH_LAYOUT.stickRadius);
-    g.lineStyle(2, 0xffffff, 0.35 * a);
-    g.strokeCircle(st.baseX, st.baseY, TOUCH_LAYOUT.stickRadius);
-    g.fillStyle(0xffffff, 0.35 * a);
-    g.fillCircle(st.knobX, st.knobY, 22);
-    g.lineStyle(2, 0x000000, 0.5 * a);
-    g.strokeCircle(st.knobX, st.knobY, 22);
-
-    for (const id of TOUCH_BUTTONS) {
-      const b = TOUCH_LAYOUT.buttons[id];
-      const held = this.pad.isHeld(id);
-      g.fillStyle(COLORS[id], held ? 0.75 : 0.3);
-      g.fillCircle(b.x, b.y, b.r);
-      g.lineStyle(2, held ? 0xffffff : COLORS[id], held ? 0.9 : 0.7);
-      g.strokeCircle(b.x, b.y, b.r);
-    }
-
-    // Pause: two bars in a circle
-    const p = TOUCH_LAYOUT.pause;
-    g.fillStyle(0x000000, 0.35);
-    g.fillCircle(p.x, p.y, p.r);
-    g.lineStyle(2, 0xffffff, 0.6);
-    g.strokeCircle(p.x, p.y, p.r);
-    g.fillStyle(0xffffff, 0.8);
-    g.fillRect(p.x - 7, p.y - 8, 5, 16);
-    g.fillRect(p.x + 2, p.y - 8, 5, 16);
+    this.view.draw(this.pad.current, this.pad.stickView(), (id) => this.pad.isHeld(id));
   }
 
   private setShown(show: boolean): void {
     this.shown = show;
     // Fingers still down when the controls hide must not stay "held"
     if (!show) this.pad.reset();
-    this.gfx.setVisible(show);
-    if (!show) this.gfx.clear();
-    for (const l of this.labels) l.setVisible(show);
+    this.view.setVisible(show);
   }
 
   destroy(): void {

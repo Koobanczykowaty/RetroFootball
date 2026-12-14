@@ -73,6 +73,12 @@ export class OptionSelector<T> extends Phaser.GameObjects.Container implements F
     this.step(1);
   }
 
+  /** Show another option without calling onChange. */
+  setIndex(index: number): void {
+    this.index = Math.max(0, Math.min(this.options.length - 1, index));
+    this.refresh();
+  }
+
   setFocused(focused: boolean): void {
     if (this.focused === focused) return;
     this.focused = focused;

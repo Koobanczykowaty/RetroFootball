@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { TOUCH_LAYOUT, TouchPad, buttonAt, stickVector } from '../src/game/systems/TouchPad';
+import {
+  DEFAULT_TOUCH_LAYOUT, TOUCH_LAYOUT, TouchPad, buttonAt, resolveTouchLayout, sanitizeTouchLayout, snapScale, stickVector,
+} from '../src/game/systems/TouchPad';
 
 const B = TOUCH_LAYOUT.buttons;
 const R = TOUCH_LAYOUT.stickRadius;
@@ -85,5 +87,63 @@ describe('touch buttons', () => {
     pad.down(2, B.lob.x, B.lob.y);
     pad.reset();
     expect(pad.read()).toMatchObject({ moveX: 0, lob: false });
+  });
+});
+
+describe('touch layout (moved and resized by the player)', () => {
+  it('scales every control with one size', () => {
+    const big = resolveTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, scale: 1.5 });
+    expect(big.buttons.pass.r).toBeCloseTo(TOUCH_LAYOUT.buttons.pass.r * 1.5);
+    expect(big.pause.r).toBeCloseTo(TOUCH_LAYOUT.pause.r * 1.5);
+    expect(big.stickRadius).toBeCloseTo(TOUCH_LAYOUT.stickRadius * 1.5);
+    // A touch just outside the default hit radius hits the bigger button
+    const x = B.pass.x + B.pass.r * 1.6;
+    expect(buttonAt(x, B.pass.y)).toBeNull();
+    expect(buttonAt(x, B.pass.y, big)).toBe('pass');
+    // Full stick speed needs a longer thumb movement
+    expect(stickVector(R * 0.6, 0, big).x).toBeLessThan(1);
+    expect(stickVector(R * 0.6 * 1.5, 0, big).x).toBeCloseTo(1);
+  });
+
+  it('a moved button is hit where it is now, not where it was', () => {
+    const layout = resolveTouchLayout({
+      ...DEFAULT_TOUCH_LAYOUT,
+      buttons: { ...DEFAULT_TOUCH_LAYOUT.buttons, shoot: { x: 600, y: 300 } },
+    });
+    const pad = new TouchPad(layout);
+    pad.down(1, 600, 300);
+    expect(pad.read().shoot).toBe(true);
+    pad.down(2, B.shoot.x, B.shoot.y);
+    expect(pad.read().shoot).toBe(true);
+    pad.up(1);
+    expect(pad.read().shoot).toBe(false);
+  });
+
+  it('a stick resting on the right half floats there instead of on the left', () => {
+    const pad = new TouchPad(resolveTouchLayout({ ...DEFAULT_TOUCH_LAYOUT, stick: { x: 800, y: 400 } }));
+    pad.down(1, 200, 300);
+    pad.move(1, 300, 300);
+    expect(pad.read().moveX).toBe(0);
+    pad.up(1);
+    pad.down(2, 650, 200);
+    pad.move(2, 650 + R, 200);
+    expect(pad.read().moveX).toBeCloseTo(1);
+  });
+
+  it('a saved layout is sanitized: bad values fall back, controls stay on screen, size snaps', () => {
+    expect(sanitizeTouchLayout(undefined)).toEqual(DEFAULT_TOUCH_LAYOUT);
+    expect(sanitizeTouchLayout('junk')).toEqual(DEFAULT_TOUCH_LAYOUT);
+    const l = sanitizeTouchLayout({
+      scale: 9,
+      buttons: { pass: { x: -50, y: 9999 }, shoot: { x: 'a', y: 1 } },
+      pause: { x: 500, y: 200 },
+    });
+    expect(l.scale).toBe(1.5);
+    expect(l.buttons.pass).toEqual({ x: 60, y: 540 - 60 });
+    expect(l.buttons.shoot).toEqual(DEFAULT_TOUCH_LAYOUT.buttons.shoot);
+    expect(l.pause).toEqual({ x: 500, y: 200 });
+    expect(l.stick).toEqual(DEFAULT_TOUCH_LAYOUT.stick);
+    expect(snapScale(0.84)).toBe(0.8);
+    expect(snapScale(0.1)).toBe(0.7);
   });
 });

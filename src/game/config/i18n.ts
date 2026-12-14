@@ -110,6 +110,10 @@ export interface Strings {
   hudMuted: string;
   /** On-screen touch buttons (short: they sit inside a small circle). */
   touchPass: string;
+  touchLayout: string;
+  touchLayoutHint: string;
+  touchSize: string;
+  touchDefault: string;
   touchShoot: string;
   touchLob: string;
   touchSprint: string;
@@ -284,6 +288,10 @@ const EN: Strings = {
   rematch: 'REMATCH',
   hudMuted: 'SOUND OFF (M)',
   touchPass: 'PASS',
+  touchLayout: 'TOUCH LAYOUT',
+  touchLayoutHint: 'Drag the buttons and the stick with your finger',
+  touchSize: 'SIZE',
+  touchDefault: 'DEFAULT',
   touchShoot: 'SHOOT',
   touchLob: 'LOB',
   touchSprint: 'SPRINT',
@@ -456,6 +464,10 @@ const PL: Strings = {
   rematch: 'REWANŻ',
   hudMuted: 'WYCISZONO (M)',
   touchPass: 'PODAJ',
+  touchLayout: 'UKŁAD DOTYKU',
+  touchLayoutHint: 'Przeciągnij przyciski i drążek palcem',
+  touchSize: 'ROZMIAR',
+  touchDefault: 'DOMYŚLNY',
   touchShoot: 'STRZAŁ',
   touchLob: 'LOB',
   touchSprint: 'SPRINT',

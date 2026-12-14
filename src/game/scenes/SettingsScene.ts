@@ -12,7 +12,7 @@ import {
 import { touchActive } from '../platform/Touch';
 import { applyPageLanguage, t } from '../config/i18n';
 import { soundManager } from '../systems/SoundManager';
-import { Button } from '../ui/Button';
+import { Button, Focusable } from '../ui/Button';
 import { MenuNavigator } from '../ui/MenuNavigator';
 import { OptionSelector } from '../ui/OptionSelector';
 import { UI, textStyle, titleStyle } from '../ui/Theme';
@@ -120,10 +120,19 @@ export class SettingsScene extends Phaser.Scene {
       },
     );
 
+    // Touch screens: the TOUCH LAYOUT editor in a row under FULL SCREEN
+    const touch = touchActive();
+    const wide = { width: 420, height: 34, fontSize: 16 };
     const fullscreen = new Button(this, GAME_WIDTH / 2, 398, this.fsLabel(), () => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen();
       else this.scale.startFullscreen();
-    }, { width: 420, height: 34, fontSize: 16 });
+    }, wide);
+    const items: Focusable[] = [language, sound, music, volume, difficulty, speed, passes, lob, camera, fullscreen];
+    if (touch) {
+      const layoutFocus = items.length;
+      items.push(new Button(this, GAME_WIDTH / 2, 438, s.touchLayout,
+        () => this.scene.start('TouchLayoutScene', { settingsFocus: layoutFocus }), wide));
+    }
     const updateFs = () => fullscreen.setText(this.fsLabel());
     this.scale.on(Phaser.Scale.Events.ENTER_FULLSCREEN, updateFs);
     this.scale.on(Phaser.Scale.Events.LEAVE_FULLSCREEN, updateFs);
@@ -132,11 +141,11 @@ export class SettingsScene extends Phaser.Scene {
       this.scale.off(Phaser.Scale.Events.LEAVE_FULLSCREEN, updateFs);
     });
 
-    this.add.text(GAME_WIDTH / 2, 432, s.settingsSaved, textStyle(11, UI.textMuted)).setOrigin(0.5);
+    this.add.text(GAME_WIDTH / 2, touch ? 470 : 432, s.settingsSaved, textStyle(11, UI.textMuted)).setOrigin(0.5);
 
     const back = () => this.scene.start('MenuScene');
-    const backBtn = new Button(this, GAME_WIDTH / 2, GAME_HEIGHT - 60, s.back, back, { width: 160, height: 34, fontSize: 16 });
-    new MenuNavigator(this, [language, sound, music, volume, difficulty, speed, passes, lob, camera, fullscreen, backBtn], back).activate(data?.focus ?? 0);
+    const backBtn = new Button(this, GAME_WIDTH / 2, GAME_HEIGHT - (touch ? 36 : 60), s.back, back, { width: 160, height: 34, fontSize: 16 });
+    new MenuNavigator(this, [...items, backBtn], back).activate(data?.focus ?? 0);
   }
 
   private fsLabel(): string {

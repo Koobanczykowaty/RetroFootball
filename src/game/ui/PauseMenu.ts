@@ -17,6 +17,8 @@ export interface PauseHandlers {
   /** Omitted: no RESTART MATCH button (LAN matches). */
   onRestart?: () => void;
   onMainMenu: () => void;
+  /** Touch screens: a TOUCH LAYOUT button opening the editor. */
+  onTouchLayout?: () => void;
   /** One formation row per human player (none in AI-only simulations). */
   formations: Array<{
     label: string;
@@ -44,7 +46,7 @@ export class PauseMenu {
 
     // --- Main pause panel (height grows with the number of formation rows)
     const rowH = 48;
-    const rows = (handlers.onRestart ? 4 : 3) + handlers.formations.length;
+    const rows = (handlers.onRestart ? 4 : 3) + (handlers.onTouchLayout ? 1 : 0) + handlers.formations.length;
     const panelH = 80 + rows * rowH;
     const top = CY - panelH / 2;
     this.main = scene.add.container(0, 0);
@@ -67,6 +69,7 @@ export class PauseMenu {
         (v) => v, f.onChange, 320,
       )),
       ...(handlers.onRestart ? [new Button(scene, CX, next(), t().restartMatch, handlers.onRestart, opts)] : []),
+      ...(handlers.onTouchLayout ? [new Button(scene, CX, next(), t().touchLayout, handlers.onTouchLayout, opts)] : []),
       new Button(scene, CX, next(), t().controls, () => this.showControls(true), opts),
       new Button(scene, CX, next(), t().mainMenu, handlers.onMainMenu, opts),
     ];
