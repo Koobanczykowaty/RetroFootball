@@ -226,10 +226,12 @@ Scenes: `BootScene` (generates textures) → `MenuScene` → `TeamSelectScene` (
   - The kickoff banner shows the stadium name.
   - `?stadium=narodowy|blokowisko` forces one for testing. The sim records `stadium_<id>`.
 - **Goal slow motion** (`MatchSimulation.onGoal` → `endGoalSlowMo`, client: `MatchScene.onGoal` / `celebrate`): `MATCH.goalSlowMoMs` real ms at `goalSlowMoScale` with the camera zoomed on the ball (camera bounds = game area). The match timers wait meanwhile; the banner, fanfare, confetti and celebration come after.
-  - The HUD shares the camera, so it is hidden during the zoom.
+  - The HUD is hidden during the zoom (it used to share the camera; kept as is).
+  - It zooms to `max(goalSlowMoZoom, baseZoom × 1.25)` and returns to the match camera's zoom.
   - Pausing ends the slow motion instantly.
   - The sim fails on `goalZoomStuck` (zoom or HUD not restored by the next kickoff).
 - **Main menu players** (`MenuScene.update`, timeline `DUEL`) run a dribbling duel: run-in, feints, the cut past a lunging defender, then a chase. Roles and direction swap every round. To screenshot any animation under headless virtual time, the game loop must use setTimeout. Only the `sim`/`uitest` params force that (`main.ts`), so add a temporary param for the shot.
+- **Match camera** (SETTINGS row KAMERA: DALEKO / BLISKO / NAJBLIŻEJ, `settings.cameraZoom`, `CAMERA` in GameplayConfig; the user's choice after phone testers found everything too small): zoom 1 / 1.4 / 1.8; zoomed, the main camera follows the ball's draw position (`followBall`, lerp `CAMERA.follow`, snapped at each kickoff). `null` = never chosen: `effectiveCameraZoom(touchActive())` gives BLISKO on touch, DALEKO otherwise. `MatchScene` has a second, unzoomed `uiCam`: every frame (`PRE_RENDER` → `assignCameras`) objects with depth ≥ `UI_DEPTH` (100) are drawn only by it, the rest only by the main camera (containers recursively). So UI must use depth ≥ 100 and world things < 100 (confetti is 62). Client only; sim `&zoom=near|close` (the fast bot-as-human run uses close).
 - In-match HUD: no "ESC pause" corner box (the user found it tacky). Only the mute indicator appears there, and only while muted.
 - Depth layers: pitch 0, ball shadow 3, selection ring 4, players and low ball 5 + y·0.001, ball trail 9, high ball 10, fx bars 60, HUD 100, banners 190–201, panels 300, pause 400.
 - Scene teardown: `MatchScene.onShutdown` (bound to the `SHUTDOWN` event) removes keyboard and game listeners. `MenuNavigator` unbinds itself on shutdown.

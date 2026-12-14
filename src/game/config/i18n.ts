@@ -4,7 +4,7 @@
 // Team names and the RETRO GAŁA logo are not translated.
 // ============================================================
 
-import type { Difficulty, FormationId, GameSpeed, StadiumId } from '../../core/config/GameplayConfig';
+import type { CameraZoom, Difficulty, FormationId, GameSpeed, StadiumId } from '../../core/config/GameplayConfig';
 import type { TournamentKind } from '../../core/logic/Tournament';
 import { settings, type AssistMode, type Language, type TwoPlayerMode } from './Settings';
 
@@ -184,6 +184,8 @@ export interface Strings {
   // Game settings
   gameSpeed: string;
   gameSpeedName: (v: GameSpeed) => string;
+  camera: string;
+  cameraName: (v: CameraZoom) => string;
   passAssist: string;
   lobAssist: string;
   assistName: (v: AssistMode) => string;
@@ -352,6 +354,8 @@ const EN: Strings = {
     : r === 'full' ? 'THE SERVER IS FULL' : r === 'left' ? 'THE OTHER PLAYER LEFT' : 'NO CONNECTION TO THE SERVER'),
   gameSpeed: 'GAME SPEED',
   gameSpeedName: (v) => (v === 'slow' ? 'SLOW' : v === 'fast' ? 'FAST' : 'NORMAL'),
+  camera: 'CAMERA',
+  cameraName: (v) => (v === 'near' ? 'NEAR' : v === 'close' ? 'CLOSE' : 'FAR'),
   passAssist: 'PASSES',
   lobAssist: 'LOB',
   assistName: (v) => (v === 'auto' ? 'AUTO' : 'MANUAL'),
@@ -522,6 +526,8 @@ const PL: Strings = {
     : r === 'full' ? 'SERWER JEST PEŁNY' : r === 'left' ? 'DRUGI GRACZ WYSZEDŁ' : 'BRAK POŁĄCZENIA Z SERWEREM'),
   gameSpeed: 'PRĘDKOŚĆ GRY',
   gameSpeedName: (v) => (v === 'slow' ? 'WOLNA' : v === 'fast' ? 'SZYBKA' : 'NORMALNA'),
+  camera: 'KAMERA',
+  cameraName: (v) => (v === 'near' ? 'BLISKO' : v === 'close' ? 'NAJBLIŻEJ' : 'DALEKO'),
   passAssist: 'PODANIA',
   lobAssist: 'LOB',
   assistName: (v) => (v === 'auto' ? 'AUTO' : 'RĘCZNE'),

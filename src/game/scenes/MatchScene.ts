@@ -11,7 +11,7 @@
 
 import Phaser from 'phaser';
 import {
-  AI_PROFILES, FORMATION_IDS, FORMATIONS, FormationId, GAME_HEIGHT, GAME_SPEED_SCALE, GAME_WIDTH, MATCH, STADIUMS, StadiumId,
+  AI_PROFILES, CAMERA, FORMATION_IDS, FORMATIONS, FormationId, GAME_HEIGHT, GAME_SPEED_SCALE, GAME_WIDTH, MATCH, STADIUMS, StadiumId,
   TEAMMATE_PROFILE, TEAMS, TeamConfig,
 } from '../../core/config/GameplayConfig';
 import type { MatchEvent } from '../../core/MatchEvents';
@@ -25,7 +25,7 @@ import { net as netSession, NetRole } from '../net/NetSession';
 import { AssetGenerator } from '../assets/AssetGenerator';
 import { BotInput } from '../debug/BotInput';
 import { SimReport, recordSimMatch } from '../debug/SimReport';
-import { saveSettings, settings } from '../config/Settings';
+import { effectiveCameraZoom, saveSettings, settings } from '../config/Settings';
 import { cycleTeam, setMatchTeams, teamWithKits } from '../config/Teams';
 import { t } from '../config/i18n';
 import { loadTournament, recordAndSave } from '../config/TournamentStore';
@@ -41,6 +41,7 @@ import { createEventDeduper } from '../ui/MenuNavigator';
 import { PauseMenu } from '../ui/PauseMenu';
 import { BallView } from '../view/BallView';
 import { HumanHud } from '../view/HumanHud';
+import { drawPos } from '../view/Interp';
 import { PlayerView } from '../view/PlayerView';
 
 /** '1p' Quick Match, '2p' P1 against P2, 'coop' P1 and P2 together against the CPU. */
@@ -103,6 +104,9 @@ function pressKey(code: string, keyCode: number): void {
   }
 }
 
+/** Objects from this depth up are UI: drawn unzoomed by the UI camera (HUD is 100). */
+const UI_DEPTH = 100;
+
 export class MatchScene extends Phaser.Scene {
   private simulation!: MatchSimulation;
   private playerViews: PlayerView[] = [];
@@ -112,6 +116,16 @@ export class MatchScene extends Phaser.Scene {
   private overlay!: MatchOverlay;
   private pauseMenu!: PauseMenu;
   private fx!: Phaser.GameObjects.Graphics;
+  /**
+   * Two cameras: the main one draws the world (zoomed in and following the ball
+   * when settings.cameraZoom asks for it), the UI camera draws everything from
+   * UI_DEPTH up (HUD, banners, panels, pause menu, touch controls) unzoomed.
+   */
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  /** The match camera zoom (1 = the whole pitch). */
+  private baseZoom = 1;
+  /** What a zoomed camera follows: the ball on the ground (interpolated). */
+  private readonly camTarget = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 };
 
   private sceneData: MatchSceneData = {};
   private mode: GameMode = '1p';
@@ -194,6 +208,9 @@ export class MatchScene extends Phaser.Scene {
     this.tweens.resumeAll();
     // The goal zoom must not show anything outside the game area
     this.cameras.main.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    this.baseZoom = CAMERA.zoom[effectiveCameraZoom(touchActive())];
+    this.events.on(Phaser.Scenes.Events.PRE_RENDER, this.assignCameras, this);
     // The two teams (with the user's kits) and their match sprites, before any player exists
     // (the simulation picks two random teams, so every team gets played)
     let ids = [settings.teamP1, settings.teamP2];
@@ -252,6 +269,7 @@ export class MatchScene extends Phaser.Scene {
     // Views
     this.playerViews = this.world.players.map((p) => new PlayerView(this, p));
     this.ballView = new BallView(this, this.world.ball, this.stadium === 'blokowisko' ? 'ball_rag' : 'ball');
+    this.followBall(true);
 
     // Each human's input devices
     const inputFrom = (...sources: InputSource[]) => {
@@ -380,6 +398,9 @@ export class MatchScene extends Phaser.Scene {
     const alpha = this.simulation.renderAlpha;
     for (const v of this.playerViews) v.update(dt * 1000, alpha);
     this.ballView.update(dt, alpha);
+    const bp = drawPos(ball, alpha);
+    this.camTarget.x = bp.x;
+    this.camTarget.y = bp.y;
     const m = this.simulation.match;
     this.hud.update(m.data, m.getFormattedTime(), !soundManager.enabled);
     this.fx.clear();
@@ -387,6 +408,41 @@ export class MatchScene extends Phaser.Scene {
     // Hidden while paused, during the goal zoom (with the HUD) and at full time
     this.touch?.update(touchActive() && !this.pauseMenu.visible && this.hud.visible
       && this.simulation.state !== 'fulltime' && !this.netEnded);
+  }
+
+  /**
+   * Zoomed camera: follow the ball (snap = jump onto it, e.g. at a kickoff).
+   * The whole-pitch camera stays centred.
+   */
+  private followBall(snap: boolean): void {
+    const cam = this.cameras.main;
+    if (this.baseZoom <= 1) {
+      if (snap) cam.centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+      return;
+    }
+    const ball = this.world.ball;
+    this.camTarget.x = ball.x;
+    this.camTarget.y = ball.y;
+    cam.setZoom(this.baseZoom);
+    cam.startFollow(this.camTarget, false, CAMERA.follow, CAMERA.follow);
+    if (snap) cam.centerOn(ball.x, ball.y);
+  }
+
+  /** Every frame before drawing: UI (depth >= UI_DEPTH) on the UI camera only, the world on the main one. */
+  private assignCameras(): void {
+    const main = this.cameras.main.id;
+    const ui = this.uiCam.id;
+    const assign = (list: Phaser.GameObjects.GameObject[], filter: number) => {
+      for (const o of list) {
+        o.cameraFilter = filter;
+        if (o instanceof Phaser.GameObjects.Container) assign(o.list, filter);
+      }
+    };
+    for (const o of this.children.list) {
+      const depth = (o as unknown as { depth: number }).depth;
+      // cameraFilter = the cameras that must NOT draw it
+      assign([o], depth >= UI_DEPTH ? main : ui);
+    }
   }
 
   /** What every human holds right now, in player order (LAN host: the guest's from the network). */
@@ -511,8 +567,9 @@ export class MatchScene extends Phaser.Scene {
         this.ballView.clearTrail();
         // Test check: the goal slow-motion zoom has ended before the restart
         if (this.sim && from === 'goal_scored') {
-          this.sim.event(this.cameras.main.zoom === 1 && this.hud.visible ? 'goalSlowMoOk' : 'goalZoomStuck');
+          this.sim.event(this.cameras.main.zoom === this.baseZoom && this.hud.visible ? 'goalSlowMoOk' : 'goalZoomStuck');
         }
+        this.followBall(true);
         this.overlay.setDim(0);
         this.overlay.showBanner(
           t().kickOffBanner,
@@ -556,8 +613,9 @@ export class MatchScene extends Phaser.Scene {
     soundManager.goal();
     this.hud.setVisible(false);
     const cam = this.cameras.main;
+    cam.stopFollow();
     cam.flash(120, 255, 255, 255);
-    cam.zoomTo(MATCH.goalSlowMoZoom, 300, 'Sine.easeOut');
+    cam.zoomTo(Math.max(MATCH.goalSlowMoZoom, this.baseZoom * 1.25), 300, 'Sine.easeOut');
     cam.pan(x, y, 300, 'Sine.easeOut');
   }
 
@@ -567,8 +625,12 @@ export class MatchScene extends Phaser.Scene {
     if (instant) {
       cam.panEffect.reset();
       cam.zoomEffect.reset();
-      cam.setZoom(1);
-      cam.centerOn(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+      cam.setZoom(this.baseZoom);
+      this.followBall(true);
+    } else if (this.baseZoom > 1) {
+      // Zoomed camera: ease back to its zoom and glide back onto the ball
+      cam.zoomTo(this.baseZoom, 350, 'Sine.easeInOut');
+      this.followBall(false);
     } else {
       cam.zoomTo(1, 350, 'Sine.easeInOut');
       cam.pan(GAME_WIDTH / 2, GAME_HEIGHT / 2, 350, 'Sine.easeInOut');
@@ -592,7 +654,7 @@ export class MatchScene extends Phaser.Scene {
       tint: [teamColor, 0xffffff, 0xffcc00],
       emitting: false,
     });
-    emitter.setDepth(195);
+    emitter.setDepth(62); // world: bursts where the ball crossed the line
     emitter.explode(70);
     this.time.delayedCall(1600, () => emitter.destroy());
   }
@@ -870,6 +932,8 @@ export class MatchScene extends Phaser.Scene {
     kb?.off('keydown-P', this.onPauseKey, this);
     kb?.off('keydown-M', this.onMuteKey, this);
     this.game.events.off(Phaser.Core.Events.BLUR, this.onBlur, this);
+    this.events.off(Phaser.Scenes.Events.PRE_RENDER, this.assignCameras, this);
+    this.cameras.remove(this.uiCam);
     for (const d of this.devices) d?.destroy();
     this.devices = [];
     this.touch = null;

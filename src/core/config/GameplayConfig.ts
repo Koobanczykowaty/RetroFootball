@@ -225,6 +225,17 @@ export type GameSpeed = 'slow' | 'normal' | 'fast';
 export const GAME_SPEEDS: readonly GameSpeed[] = ['slow', 'normal', 'fast'];
 export const GAME_SPEED_SCALE: Record<GameSpeed, number> = { slow: 0.8, normal: 1, fast: 1.2 };
 
+/**
+ * Match camera (SETTINGS, client only): the whole pitch, or zoomed in and
+ * following the ball (for small screens). `follow` = camera lerp per frame.
+ */
+export type CameraZoom = 'full' | 'near' | 'close';
+export const CAMERA_ZOOMS: readonly CameraZoom[] = ['full', 'near', 'close'];
+export const CAMERA = {
+  zoom: { full: 1, near: 1.4, close: 1.8 } as Record<CameraZoom, number>,
+  follow: 0.12,
+};
+
 // ---- AI ----
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard'];

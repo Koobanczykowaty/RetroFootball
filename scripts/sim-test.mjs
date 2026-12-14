@@ -218,7 +218,7 @@ await runSim('2 players (two bots)', false, true);
 await runSim('co-op (two bots on one team)', false, false, true);
 await runSim('cup match (extra time)', false, false, false, true);
 // Game settings: fast tempo, manual passes and auto lobs through the real human input path
-await runSim('bot as human (fast, manual passes, auto lob)', true, false, false, false, '&speed=fast&passes=manual&lob=auto');
+await runSim('bot as human (fast, manual passes, auto lob, close camera)', true, false, false, false, '&speed=fast&passes=manual&lob=auto&zoom=close');
 await server.close();
 
 if (!aerialTotal) failures.push('no header or volley was struck in the whole run');

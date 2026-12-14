@@ -6,7 +6,9 @@
 import Phaser from 'phaser';
 import { AssetGenerator } from '../assets/AssetGenerator';
 import { loadPixelFont } from '../assets/PixelFont';
-import { DIFFICULTIES, Difficulty, GAME_SPEEDS, GameSpeed } from '../../core/config/GameplayConfig';
+import {
+  CAMERA_ZOOMS, CameraZoom, DIFFICULTIES, Difficulty, GAME_SPEEDS, GameSpeed,
+} from '../../core/config/GameplayConfig';
 import { ASSIST_MODES, AssistMode, settings } from '../config/Settings';
 import { initSimGlobal } from '../debug/SimReport';
 import { runUiFlowTest } from '../debug/UiFlowTest';
@@ -61,6 +63,8 @@ export class BootScene extends Phaser.Scene {
       // Optional &speed=slow|normal|fast, &passes=auto|manual, &lob=auto|manual (not saved)
       const speed = params.get('speed') as GameSpeed | null;
       if (speed && GAME_SPEEDS.includes(speed)) settings.gameSpeed = speed;
+      const zoom = params.get('zoom') as CameraZoom | null;
+      if (zoom && CAMERA_ZOOMS.includes(zoom)) settings.cameraZoom = zoom;
       const passes = params.get('passes') as AssistMode | null;
       if (passes && ASSIST_MODES.includes(passes)) settings.passAssist = passes;
       const lob = params.get('lob') as AssistMode | null;

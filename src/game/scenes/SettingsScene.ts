@@ -3,8 +3,13 @@
 // ============================================================
 
 import Phaser from 'phaser';
-import { DIFFICULTIES, Difficulty, GAME_SPEEDS, GAME_WIDTH, GAME_HEIGHT, GameSpeed } from '../../core/config/GameplayConfig';
-import { ASSIST_MODES, AssistMode, LANGUAGES, Language, saveSettings, settings } from '../config/Settings';
+import {
+  CAMERA_ZOOMS, CameraZoom, DIFFICULTIES, Difficulty, GAME_SPEEDS, GAME_WIDTH, GAME_HEIGHT, GameSpeed,
+} from '../../core/config/GameplayConfig';
+import {
+  ASSIST_MODES, AssistMode, LANGUAGES, Language, effectiveCameraZoom, saveSettings, settings,
+} from '../config/Settings';
+import { touchActive } from '../platform/Touch';
 import { applyPageLanguage, t } from '../config/i18n';
 import { soundManager } from '../systems/SoundManager';
 import { Button } from '../ui/Button';
@@ -32,7 +37,7 @@ export class SettingsScene extends Phaser.Scene {
     this.add.text(GAME_WIDTH / 2, 44, s.settings, titleStyle(30)).setOrigin(0.5);
 
     const language = new OptionSelector<Language>(
-      this, GAME_WIDTH / 2, 100, s.language, LANGUAGES, Math.max(0, LANGUAGES.indexOf(settings.language)),
+      this, GAME_WIDTH / 2, 84, s.language, LANGUAGES, Math.max(0, LANGUAGES.indexOf(settings.language)),
       (v) => LANGUAGE_NAMES[v],
       (v) => {
         settings.language = v;
@@ -44,7 +49,7 @@ export class SettingsScene extends Phaser.Scene {
     );
 
     const sound = new OptionSelector<boolean>(
-      this, GAME_WIDTH / 2, 136, s.sound, [true, false], settings.soundEnabled ? 0 : 1,
+      this, GAME_WIDTH / 2, 118, s.sound, [true, false], settings.soundEnabled ? 0 : 1,
       (v) => (v ? s.on : s.off),
       (v) => {
         soundManager.setEnabled(v);
@@ -53,7 +58,7 @@ export class SettingsScene extends Phaser.Scene {
     );
 
     const music = new OptionSelector<boolean>(
-      this, GAME_WIDTH / 2, 172, s.music, [true, false], settings.musicEnabled ? 0 : 1,
+      this, GAME_WIDTH / 2, 152, s.music, [true, false], settings.musicEnabled ? 0 : 1,
       (v) => (v ? s.on : s.off),
       (v) => soundManager.setMusicEnabled(v),
     );
@@ -61,7 +66,7 @@ export class SettingsScene extends Phaser.Scene {
     const volIndex = VOLUMES.reduce((best, v, i) =>
       (Math.abs(v - settings.volume) < Math.abs(VOLUMES[best] - settings.volume) ? i : best), 0);
     const volume = new OptionSelector<number>(
-      this, GAME_WIDTH / 2, 208, s.volume, VOLUMES, volIndex,
+      this, GAME_WIDTH / 2, 186, s.volume, VOLUMES, volIndex,
       (v) => `${Math.round(v * 100)}%`,
       (v) => {
         soundManager.setVolume(v);
@@ -70,7 +75,7 @@ export class SettingsScene extends Phaser.Scene {
     );
 
     const difficulty = new OptionSelector<Difficulty>(
-      this, GAME_WIDTH / 2, 244, s.difficulty, DIFFICULTIES, Math.max(0, DIFFICULTIES.indexOf(settings.difficulty)),
+      this, GAME_WIDTH / 2, 220, s.difficulty, DIFFICULTIES, Math.max(0, DIFFICULTIES.indexOf(settings.difficulty)),
       (v) => s.difficultyName(v),
       (v) => {
         settings.difficulty = v;
@@ -80,7 +85,7 @@ export class SettingsScene extends Phaser.Scene {
 
     // Game settings: tempo and aim assists for the human players
     const speed = new OptionSelector<GameSpeed>(
-      this, GAME_WIDTH / 2, 280, s.gameSpeed, [...GAME_SPEEDS], Math.max(0, GAME_SPEEDS.indexOf(settings.gameSpeed)),
+      this, GAME_WIDTH / 2, 254, s.gameSpeed, [...GAME_SPEEDS], Math.max(0, GAME_SPEEDS.indexOf(settings.gameSpeed)),
       (v) => s.gameSpeedName(v),
       (v) => {
         settings.gameSpeed = v;
@@ -88,7 +93,7 @@ export class SettingsScene extends Phaser.Scene {
       },
     );
     const passes = new OptionSelector<AssistMode>(
-      this, GAME_WIDTH / 2, 316, s.passAssist, [...ASSIST_MODES], Math.max(0, ASSIST_MODES.indexOf(settings.passAssist)),
+      this, GAME_WIDTH / 2, 288, s.passAssist, [...ASSIST_MODES], Math.max(0, ASSIST_MODES.indexOf(settings.passAssist)),
       (v) => s.assistName(v),
       (v) => {
         settings.passAssist = v;
@@ -96,7 +101,7 @@ export class SettingsScene extends Phaser.Scene {
       },
     );
     const lob = new OptionSelector<AssistMode>(
-      this, GAME_WIDTH / 2, 352, s.lobAssist, [...ASSIST_MODES], Math.max(0, ASSIST_MODES.indexOf(settings.lobAssist)),
+      this, GAME_WIDTH / 2, 322, s.lobAssist, [...ASSIST_MODES], Math.max(0, ASSIST_MODES.indexOf(settings.lobAssist)),
       (v) => s.assistName(v),
       (v) => {
         settings.lobAssist = v;
@@ -104,7 +109,18 @@ export class SettingsScene extends Phaser.Scene {
       },
     );
 
-    const fullscreen = new Button(this, GAME_WIDTH / 2, 396, this.fsLabel(), () => {
+    // Match camera: whole pitch or zoomed in following the ball (small screens)
+    const camera = new OptionSelector<CameraZoom>(
+      this, GAME_WIDTH / 2, 356, s.camera, [...CAMERA_ZOOMS],
+      Math.max(0, CAMERA_ZOOMS.indexOf(effectiveCameraZoom(touchActive()))),
+      (v) => s.cameraName(v),
+      (v) => {
+        settings.cameraZoom = v;
+        saveSettings();
+      },
+    );
+
+    const fullscreen = new Button(this, GAME_WIDTH / 2, 398, this.fsLabel(), () => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen();
       else this.scale.startFullscreen();
     }, { width: 420, height: 34, fontSize: 16 });
@@ -120,7 +136,7 @@ export class SettingsScene extends Phaser.Scene {
 
     const back = () => this.scene.start('MenuScene');
     const backBtn = new Button(this, GAME_WIDTH / 2, GAME_HEIGHT - 60, s.back, back, { width: 160, height: 34, fontSize: 16 });
-    new MenuNavigator(this, [language, sound, music, volume, difficulty, speed, passes, lob, fullscreen, backBtn], back).activate(data?.focus ?? 0);
+    new MenuNavigator(this, [language, sound, music, volume, difficulty, speed, passes, lob, camera, fullscreen, backBtn], back).activate(data?.focus ?? 0);
   }
 
   private fsLabel(): string {

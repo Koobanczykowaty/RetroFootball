@@ -4,7 +4,7 @@
 // ============================================================
 
 import {
-  AUDIO, Difficulty, DIFFICULTIES, FORMATION_IDS, FormationId, GAME_SPEEDS, GameSpeed, MATCH, TEAMS,
+  AUDIO, CAMERA_ZOOMS, CameraZoom, Difficulty, DIFFICULTIES, FORMATION_IDS, FormationId, GAME_SPEEDS, GameSpeed, MATCH, TEAMS,
 } from '../../core/config/GameplayConfig';
 import { KIT_FIELDS, KitOverrides } from './Teams';
 
@@ -55,6 +55,8 @@ export interface GameSettings {
   passAssist: AssistMode;
   /** Human lobs: 'manual' lands where the charge says, 'auto' aims at a teammate like the AI's lob. */
   lobAssist: AssistMode;
+  /** Match camera; null = never chosen (zoomed in on touch screens, whole pitch otherwise). */
+  cameraZoom: CameraZoom | null;
   /** Online server: a host name or address (port 47780), or a full ws:// / wss:// URL. */
   onlineServer: string;
   /** UI language. */
@@ -78,6 +80,7 @@ const DEFAULTS: GameSettings = {
   gameSpeed: 'normal',
   passAssist: 'auto',
   lobAssist: 'manual',
+  cameraZoom: null,
   onlineServer: 'localhost',
   language: 'en',
 };
@@ -123,6 +126,7 @@ function load(): GameSettings {
     if (parsed.gameSpeed && GAME_SPEEDS.includes(parsed.gameSpeed)) s.gameSpeed = parsed.gameSpeed;
     if (parsed.passAssist && ASSIST_MODES.includes(parsed.passAssist)) s.passAssist = parsed.passAssist;
     if (parsed.lobAssist && ASSIST_MODES.includes(parsed.lobAssist)) s.lobAssist = parsed.lobAssist;
+    if (parsed.cameraZoom && CAMERA_ZOOMS.includes(parsed.cameraZoom)) s.cameraZoom = parsed.cameraZoom;
     if (typeof parsed.onlineServer === 'string' && /^[\w.:/[\]-]{1,100}$/.test(parsed.onlineServer)) {
       s.onlineServer = parsed.onlineServer;
     }
@@ -141,4 +145,9 @@ export function saveSettings(): void {
   } catch {
     // Ignore — settings simply won't persist.
   }
+}
+
+/** The match camera to use: the player's choice, or zoomed in on a touch screen until he picks one. */
+export function effectiveCameraZoom(touch: boolean): CameraZoom {
+  return settings.cameraZoom ?? (touch ? 'near' : 'full');
 }
