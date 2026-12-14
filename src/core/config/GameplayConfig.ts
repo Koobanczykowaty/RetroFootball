@@ -6,7 +6,7 @@
 
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 540;
-export const GAME_VERSION = '0.4.0';
+export const GAME_VERSION = '0.4.1';
 
 // ---- Pitch ----
 export const PITCH = {
